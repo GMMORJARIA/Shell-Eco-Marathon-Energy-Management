@@ -1,3 +1,0 @@
-# Add pinned versions once the development environment is agreed.
-# Suggested candidates: numpy, pandas, scipy, plotly, streamlit, pytest.
-# MATLAB Engine for Python must match the installed MATLAB release.
