@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+# MATLAB temporary/autosave
+*.asv
+*.m~
+slprj/
+*.slxc
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+# Generated outputs; keep folders with .gitkeep
+results/figures/*
+!results/figures/.gitkeep
+results/simulation_data/*
+!results/simulation_data/.gitkeep
+# Do not commit large/raw sensitive data without team approval
