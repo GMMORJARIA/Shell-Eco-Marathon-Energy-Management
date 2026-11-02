@@ -29,12 +29,6 @@ powertrain.motor.max_power  = 2000; % W  - provisional
 powertrain.motor.torque_time_constant = 0.02; % s - provisional
 %% Initial electrical supply
 powertrain.test.battery_voltage = 48; % V
-%% Initial ideal-loss calibration
-powertrain.motor.efficiency_percent = 100; % %
-powertrain.motor.efficiency_speed = 200;    % rad/s
-powertrain.motor.efficiency_torque = 5;     % Nm
-powertrain.motor.iron_losses = 0;          % W
-powertrain.motor.fixed_losses = 0;         % W
 
 %% 2. TRANSMISSION
 
@@ -85,3 +79,12 @@ powertrain.test.braking_force_request = 100;
 % Temporary maximum available regenerative force [N]
 powertrain.test.max_regen_force = 60;
 disp('Powertrain parameters loaded successfully.');
+%% Motor Electrical Loss Parameters
+% Provisional values for verification
+
+powertrain.motor.efficiency_percent = 90;  % [%]
+powertrain.motor.efficiency_speed = 200;   % [rad/s]
+powertrain.motor.efficiency_torque = 5;    % [Nm]
+
+powertrain.motor.iron_losses = 0;          % [W]
+powertrain.motor.fixed_losses = 0;         % [W]

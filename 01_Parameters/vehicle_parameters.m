@@ -58,7 +58,7 @@ powertrain.driven_axle = 'rear';
 
 %% 9. Initial Conditions
 
-vehicle.v0 = 0;            % Initial speed [m/s]
+vehicle.v0 = 5;            % Initial speed [m/s]
 vehicle.s0 = 0;            % Initial distance [m]
 
 %% 10. Simulation
