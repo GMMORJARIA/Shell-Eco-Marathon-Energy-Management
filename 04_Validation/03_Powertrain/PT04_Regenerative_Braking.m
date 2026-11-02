@@ -21,7 +21,7 @@ eta = 90;        % % calibration setting
 
 %% Run simulation
 
-result = run_motor_case(Tcmd, omega, V, eta, 1);
+result = run_motor_case(Tcmd, omega, V, eta, 1, true);;
 
 t = result.time(:);
 T = result.motor_torque(:);

@@ -11,7 +11,7 @@ omega = 200;
 V = 48;
 eta = 90;
 
-result = run_motor_case(T, omega, V, eta, 1);
+result = run_motor_case(T, omega, V, eta, 1, true);
 
 Tactual = result.motor_torque(end);
 Pdc = result.dc_power(end);
