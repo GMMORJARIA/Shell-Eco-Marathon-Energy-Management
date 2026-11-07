@@ -60,7 +60,17 @@ powertrain.driven_axle = 'rear';
 
 vehicle.v0 = 5;            % Initial speed [m/s]
 vehicle.s0 = 0;            % Initial distance [m]
+%% LATERAL DYNAMICS — INITIAL PARAMETERS
 
+vehicle.lateral.mu_y = 0.70;             % [-] Assumed, provisional
+vehicle.lateral.kappa_min = 1e-6;        % [1/m]
+vehicle.lateral.speed_cap = 15.0;        % [m/s] Provisional model cap
+
+
+%% Steering system — provisional design parameters
+vehicle.steering.ratio = 10;              % [-]
+vehicle.steering.max_wheel_angle = pi;    % [rad] +/-180 deg
+vehicle.steering.radius_target = 6.0;     % [m]
 %% 10. Simulation
 
 sim_params.stop_time = 100; % Duration [s]
