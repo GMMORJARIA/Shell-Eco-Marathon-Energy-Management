@@ -18,7 +18,7 @@ vehicle.mass_eff = vehicle.mass * vehicle.mass_factor;
 
 %% 2. Vehicle Geometry
 
-vehicle.wheelbase = 1.8;    % Wheelbase [m]
+vehicle.wheelbase = 1.5;    % Wheelbase [m]
 vehicle.cg_height = 0.35;   % CG height [m]
 
 % Distance of CG from front axle
