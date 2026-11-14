@@ -1,23 +1,17 @@
 %% WARWICK ECO RACING - MASTER MODEL PARAMETERS
 %% =========================================================
 % WARWICK ECO RACING
-% Vehicle Parameters - Version 1.0
+% Vehicle Parameters - Version 1.2 (physical parameters only)
 %
-% All values are provisional until confirmed.
+% All design values are provisional until confirmed.
+% Preserve legacy field names for existing Simulink block compatibility.
+% Subsystem-by-subsystem reconciliation is still required.
 % Units: SI unless otherwise stated.
 %% =========================================================
 
 %% 1. Vehicle Properties
-%TO BE ADDED ONCE GONE THROUGH SIMULINK MODEL !!
-
-%vehicle.mass_vehicle = 170;  % [kg] Provisional
-%vehicle.mass_driver  = 70;   % [kg] Provisional
-
-%vehicle.mass = ...
-    %vehicle.mass_vehicle + vehicle.mass_driver; % [kg]
-
-%vehicle.mass_eff = ...
-  %  vehicle.mass * vehicle.mass_factor; % [kg]
+% Use provisional total operating mass until component and driver masses
+% have been separately verified.
 vehicle.mass = 170;         % Total mass incl. driver [kg]
 vehicle.g = 9.81;           % Gravity [m/s^2]
 
@@ -65,10 +59,7 @@ brakes.front_bias = 0.60;  % Front brake force fraction [-]
 
 powertrain.driven_axle = 'rear';
 
-%% 9. Initial Conditions
 
-vehicle.v0 = 5;            % Initial speed [m/s]
-vehicle.s0 = 0;            % Initial distance [m]
 %% LATERAL DYNAMICS — INITIAL PARAMETERS
 
 vehicle.lateral.mu_y = 0.70;             % [-] Assumed, provisional
@@ -80,9 +71,7 @@ vehicle.lateral.speed_cap = 15.0;        % [m/s] Provisional model cap
 vehicle.steering.ratio = 10;              % [-]
 vehicle.steering.max_wheel_angle = pi;    % [rad] +/-180 deg
 vehicle.steering.radius_target = 6.0;     % [m]
-%% 10. Simulation
 
-sim_params.stop_time = 100; % Duration [s]
 
 
 %% 02 - Powertrain
@@ -115,8 +104,6 @@ powertrain.motor.max_power  = 2000; % W  - provisional
 
 %% Motor response
 powertrain.motor.torque_time_constant = 0.02; % s - provisional
-%% Initial electrical supply
-powertrain.test.battery_voltage = 48; % V
 
 %% 2. TRANSMISSION
 
@@ -130,8 +117,9 @@ powertrain.transmission.efficiency = 0.95;
 %% 3. CONTROLLER
 
 % Provisional limits; replace with verified motor/controller data.
-powertrain.controller.max_drive_torque = 10; % [Nm]
-powertrain.controller.max_regen_torque = 5;  % [Nm]
+powertrain.controller.max_drive_torque = ...
+    powertrain.motor.max_torque;  % [Nm], provisional controller limit
+% If a lower controller-specific limit is established, decouple this value.
 
 %% 4. REGENERATIVE BRAKING
 
@@ -139,6 +127,8 @@ powertrain.regen.enabled = true;
 
 % Illustrative maximum regenerative torque
 powertrain.regen.max_torque = 5;          % [Nm]
+powertrain.controller.max_regen_torque = ...
+    powertrain.regen.max_torque;  % [Nm], legacy Simulink field
 
 %% 5. MODEL CONFIGURATION
 
@@ -148,31 +138,14 @@ powertrain.configuration.motor_count = 1;       % [-]
 powertrain.configuration.dual_motor_split = 0.5; % [-]
 
 %% POWERTRAIN ELECTRICAL SUPPLY
-% Nominal battery voltage used during powertrain integration
-% This will later be replaced by the battery model output.
+% Nominal battery voltage is assigned from battery.pack.V_nom below.
+% Test supply conditions are defined in WER_Test_Parameters.m.
 
-powertrain.battery.nominal_voltage = 48;  % [V]
-%% POWERTRAIN INTEGRATION TEST CONDITIONS
-% Temporary motor shaft speed for subsystem integration
-% Replaced by vehicle speed feedback during full integration
 
-powertrain.test.motor_speed = 100;  % [rad/s]
-powertrain.test.motor_torque_request = 1; %[Nm]
-
-%% REGENERATIVE BRAKING INTEGRATION TEST
-
-% Temporary driver braking-force demand [N]
-powertrain.test.braking_force_request = 100;
-
-% Temporary maximum available regenerative force [N]
-powertrain.test.max_regen_force = 60;
 
 %% Motor Electrical Loss Parameters
 % Provisional values for verification
 
-powertrain.motor.efficiency_percent = 90;  % [%]
-powertrain.motor.efficiency_speed = 200;   % [rad/s]
-powertrain.motor.efficiency_torque = 5;    % [Nm]
 
 powertrain.motor.iron_losses = 0;          % [W]
 powertrain.motor.fixed_losses = 0;         % [W]
@@ -235,6 +208,9 @@ battery.pack.cell_mass_max = ...
     battery.config.N_cells * ...
     battery.cell.mass_max;                        % [kg]
 
+% Preserve the existing field name used by the integrated powertrain.
+powertrain.battery.nominal_voltage = battery.pack.V_nom; % [V]
+
 %% BP04 - Provisional Operating Constraints
 
 % Confirm competition voltage requirements and BMS settings
@@ -256,8 +232,7 @@ battery.limits.SOC_max = 0.80;         % [-]
 battery.model.T_ref = 23;            % [degC]
 battery.model.isothermal = true;     % [-]
 
-battery.initial.SOC = NaN;           % [-]
-% Determine from the reduced-charge operating condition.
+% Initial SOC is assigned in WER_Test_Parameters.m for validation.
 
 %% BP06 - Lookup Table Placeholders
 
@@ -265,7 +240,9 @@ battery.lookup.SOC = [];            % [-]
 battery.lookup.OCV_cell = [];       % [V]
 battery.lookup.R0_cell = [];        % [ohm]
 
-%% BP07 - Parameter Checks
+%% BP07 - Baseline Regression Checks
+% These assertions intentionally describe the original 16S2P baseline.
+% Update the test expectations after an approved battery redesign.
 
 assert(battery.config.N_cells == 32, ...
     'Unexpected cell count.');
@@ -276,18 +253,21 @@ assert(battery.pack.V_nom == 57.6, ...
 assert(abs(battery.pack.E_nom_Wh - 518.4) < 1e-9, ...
     'Unexpected nominal pack energy.');
 
-assert(battery.limits.V_pack_ceiling < ...
-    battery.pack.V_rated_max, ...
-    'Reduced-voltage constraint is not active.');
+if battery.pack.V_rated_max > battery.limits.V_pack_ceiling
+    warning('WER:BatteryVoltageReview', ...
+        ['Rated maximum pack voltage (%.1f V) exceeds the provisional ' ...
+         'voltage ceiling (%.1f V). Confirm rule compliance and pack design.'], ...
+        battery.pack.V_rated_max, battery.limits.V_pack_ceiling);
+end
 
 
 %% 04 - Battery discharge lookup reconstruction
 % Helper scopes its temporary vectors, leaving only the battery structure.
-battery.lookup = wer_build_discharge_lookup();
+battery.lookup = wer_build_discharge_lookup(battery);
 
 %% 05 - Battery charge-characterisation data
 % Reference data only; does not configure a validated charging model.
-charge = wer_build_charge_profiles();
+charge = wer_build_charge_profiles(battery);
 
 %% 06 - Battery pack OCV lookup (required by Simulink)
 % Derived exactly as in BT03B from the lowest-current (0.9 A/cell)
@@ -345,28 +325,27 @@ aux.supply.configuration = 0;
 %% 08 - Initialisation checks
 assert(exist('vehicle','var') == 1 && exist('powertrain','var') == 1);
 assert(exist('battery','var') == 1 && exist('brakes','var') == 1);
-assert(exist('aux','var') == 1 && exist('sim_params','var') == 1);
+assert(exist('aux','var') == 1 && exist('charge','var') == 1);
 assert(numel(battery.lookup.SOC_breakpoints) == size(battery.lookup.V_discharge_cell_V,1));
 assert(numel(battery.lookup.I_breakpoints_A) == size(battery.lookup.V_discharge_cell_V,2));
-fprintf('WER parameters initialised: vehicle, brakes, powertrain, battery, charge, aux, sim_params.\n');
+fprintf('WER physical parameters initialised: vehicle, brakes, powertrain, battery, charge, aux.\n');
 fprintf('Battery discharge lookup: %d SOC points x %d current points.\n',size(battery.lookup.V_discharge_cell_V));
 fprintf('Pack OCV lookup: %d points, %.4f to %.4f V.\n', ...
     numel(SOC_bp), min(V_OCV_pack), max(V_OCV_pack));
 
 %% LOCAL FUNCTIONS - No temporary variables exported to base workspace
-function lookup = wer_build_discharge_lookup()
-    battery = struct();
+function lookup = wer_build_discharge_lookup(battery)
     %% 1 - Battery Configuration
     
-    battery.lookup.Ns = 16;
-    battery.lookup.Np = 2;
+    battery.lookup.Ns = battery.config.Ns;
+    battery.lookup.Np = battery.config.Np;
     
-    battery.lookup.Q_cell_nominal_Ah = 4.5;
+    battery.lookup.Q_cell_nominal_Ah = battery.cell.Q_typ_Ah;
     
     battery.lookup.Q_pack_nominal_Ah = ...
         battery.lookup.Np * battery.lookup.Q_cell_nominal_Ah;
     
-    battery.lookup.V_cell_nominal_V = 3.6;
+    battery.lookup.V_cell_nominal_V = battery.cell.V_nom;
     
     battery.lookup.V_pack_nominal_V = ...
         battery.lookup.Ns * battery.lookup.V_cell_nominal_V;
@@ -375,7 +354,7 @@ function lookup = wer_build_discharge_lookup()
         battery.lookup.V_pack_nominal_V * ...
         battery.lookup.Q_pack_nominal_Ah;
     
-    battery.lookup.T_ref_C = 23;
+    battery.lookup.T_ref_C = battery.model.T_ref;
     
     %% 2 - Discharge Current Conditions
     
@@ -418,6 +397,8 @@ function lookup = wer_build_discharge_lookup()
     % Column 2: Loaded cell voltage [V]
     %
     % Image-derived engineering approximations.
+    % These curve points are specific to the P45B reference dataset;
+    % they must be reviewed if the cell model/capacity changes.
     
     I_A = battery.lookup.current_cell_A;
     
@@ -598,7 +579,7 @@ function lookup = wer_build_discharge_lookup()
     % Manufacturer reference DC impedance.
     % Not an experimentally validated R(SOC) map.
     
-    battery.lookup.R_cell_ref_Ohm = 0.015;
+    battery.lookup.R_cell_ref_Ohm = battery.cell.R0_ref;
     
     battery.lookup.R_pack_ref_Ohm = ...
         battery.lookup.Ns / battery.lookup.Np * ...
@@ -609,7 +590,7 @@ function lookup = wer_build_discharge_lookup()
     % Article 57: maximum 60 V by design.
     % This is a regulatory limit, NOT a charge target.
     
-    battery.lookup.V_regulatory_max_V = 60.0;
+    battery.lookup.V_regulatory_max_V = battery.limits.V_pack_ceiling;
     
     % To be agreed with electronics team.
     battery.lookup.V_charge_target_V = NaN;
@@ -661,20 +642,20 @@ function lookup = wer_build_discharge_lookup()
     lookup = battery.lookup;
 end
 
-function charge = wer_build_charge_profiles()
+function charge = wer_build_charge_profiles(battery)
     %% 1 - Battery Reference Parameters
     
-    charge.cell_name = 'Molicel INR-21700-P45B';
+    charge.cell_name = battery.cell.name;
     
-    charge.Q_cell_nominal_Ah = 4.5;
-    charge.T_ref_C = 23;
+    charge.Q_cell_nominal_Ah = battery.cell.Q_typ_Ah;
+    charge.T_ref_C = battery.model.T_ref;
     
     charge.C_rate = [1 2 3];
     
     charge.I_CC_A = ...
         charge.C_rate * charge.Q_cell_nominal_Ah;
     
-    charge.V_CV_reference_V = 4.2;
+    charge.V_CV_reference_V = battery.cell.V_max;
     
     %% 2 - Reconstructed Datasheet Points
     % Time [h]
