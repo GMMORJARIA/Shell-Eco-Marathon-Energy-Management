@@ -25,8 +25,8 @@ vehicle.lr = vehicle.wheelbase - vehicle.lf; % CG to rear axle [m]
 %% 3. Aerodynamics
 
 vehicle.rho = 1.225;        % Air density [kg/m^3]
-vehicle.Cd = 0.136;         % Drag coefficient [-]
-vehicle.A = 0.795;          % Frontal area [m^2]
+vehicle.Cd = 0.25;         % Drag coefficient [-]
+vehicle.A = 1.0;          % Frontal area [m^2]
 
 vehicle.CdA = vehicle.Cd * vehicle.A;
 

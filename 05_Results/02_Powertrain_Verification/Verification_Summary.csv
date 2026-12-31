@@ -1,0 +1,7 @@
+Test,Pass
+PT01 Transmission ratio and freewheel,1
+PT02 Motor against dynamometer data,1
+PT03 Inverter and DC bus,1
+PT04 Torque-speed envelope,1
+PT05 Cruise energy balance,1
+PT06 Freewheel energy gate,1
