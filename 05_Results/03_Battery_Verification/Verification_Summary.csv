@@ -1,0 +1,7 @@
+Test,Pass
+BT01 Battery at rest,1
+BT02 Coulomb counting,1
+BT03 Ohmic drop,1
+BT04 Pack loss,1
+BT05 Energy accounting,1
+BT06 Regulatory voltage check,1

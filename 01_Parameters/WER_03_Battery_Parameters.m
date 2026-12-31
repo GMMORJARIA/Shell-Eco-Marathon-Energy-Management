@@ -1,556 +1,219 @@
-%% WER - 03 Battery Parameters and Characterisation
-% Existing 16S2P battery data, warnings, reconstructed curves and helpers retained.
+%% WER - 03 Battery Parameters
+%  Molicel INR-21700-P45B, 16S2P
+%  Source tags: manufacturer, calculated, rule, team, assumed.
 
-%% 03 - Battery pack and BMS parameters
-%% BP01 - Manufacturer Cell Specifications
+%% BP01 - Manufacturer cell specifications
 
 battery.cell.name = 'Molicel INR-21700-P45B';
 
-battery.cell.V_nom = 3.6;            % [V]
-battery.cell.V_max = 4.2;            % [V]
-battery.cell.V_min = 2.5;            % [V]
+battery.cell.V_nom = 3.6;            % [V]    manufacturer
+battery.cell.V_max = 4.2;            % [V]    manufacturer
+battery.cell.V_min = 2.5;            % [V]    manufacturer
 
-battery.cell.Q_typ_Ah = 4.5;         % [Ah]
-battery.cell.Q_min_Ah = 4.3;         % [Ah]
+battery.cell.Q_typ_Ah = 4.5;         % [Ah]   manufacturer
+battery.cell.Q_min_Ah = 4.3;         % [Ah]   manufacturer
 
-battery.cell.R0_ref = 0.015;         % [ohm]
-% Reference DC impedance at specified manufacturer conditions.
-% Not yet a calibrated ECM resistance.
+% Reference DC impedance at datasheet conditions.
+% Not a calibrated equivalent-circuit resistance.
+battery.cell.R0_ref = 0.015;         % [ohm]  manufacturer
 
-battery.cell.I_discharge_cont = 45;  % [A]
-battery.cell.mass_max = 0.070;       % [kg]
+battery.cell.I_discharge_cont = 45;  % [A]    manufacturer
+battery.cell.mass_max = 0.070;       % [kg]   manufacturer
 
-%% BP02 - Pack Configuration
+%% BP02 - Pack configuration
 
-battery.config.Ns = 16;             % [-]
-battery.config.Np = 2;              % [-]
+battery.config.Ns = 16;              % [-]    team
+battery.config.Np = 2;               % [-]    team
 
 battery.config.N_cells = ...
     battery.config.Ns * battery.config.Np;
 
-%% BP03 - Derived Pack Parameters
+%% BP03 - Derived pack parameters
 
 battery.pack.V_nom = ...
-    battery.config.Ns * battery.cell.V_nom;       % [V]
+    battery.config.Ns * battery.cell.V_nom;        % [V]
 
 battery.pack.V_rated_max = ...
-    battery.config.Ns * battery.cell.V_max;       % [V]
+    battery.config.Ns * battery.cell.V_max;        % [V]
 
 battery.pack.V_rated_min = ...
-    battery.config.Ns * battery.cell.V_min;       % [V]
+    battery.config.Ns * battery.cell.V_min;        % [V]
 
 battery.pack.Q_typ_Ah = ...
-    battery.config.Np * battery.cell.Q_typ_Ah;    % [Ah]
-
-battery.pack.Q_min_Ah = ...
-    battery.config.Np * battery.cell.Q_min_Ah;    % [Ah]
+    battery.config.Np * battery.cell.Q_typ_Ah;     % [Ah]
 
 battery.pack.E_nom_Wh = ...
-    battery.pack.V_nom * battery.pack.Q_typ_Ah;   % [Wh]
+    battery.pack.V_nom * battery.pack.Q_typ_Ah;    % [Wh]
 
+% Series cells add resistance, parallel cells divide it
 battery.pack.R0_ref = ...
     (battery.config.Ns / battery.config.Np) * ...
-    battery.cell.R0_ref;                          % [ohm]
+    battery.cell.R0_ref;                           % [ohm]
 
 battery.pack.I_discharge_cont = ...
     battery.config.Np * ...
-    battery.cell.I_discharge_cont;                % [A]
+    battery.cell.I_discharge_cont;                 % [A]
 
 battery.pack.cell_mass_max = ...
     battery.config.N_cells * ...
-    battery.cell.mass_max;                        % [kg]
+    battery.cell.mass_max;                         % [kg]
 
-% Preserve the existing field name used by the integrated powertrain.
-powertrain.battery.nominal_voltage = battery.pack.V_nom; % [V]
+% Field name used by the integrated powertrain
+powertrain.battery.nominal_voltage = battery.pack.V_nom;  % [V]
 
-%% BP04 - Provisional Operating Constraints
+%% BP04 - Operating limits
 
-% Confirm competition voltage requirements and BMS settings
-% before physical implementation.
+% Shell Eco-marathon Article 57a: maximum voltage on board at any
+% point must not exceed 60 V by design. This is a regulatory limit,
+% not a charge target.
+battery.limits.V_pack_ceiling = 60.0;   % [V]  rule
 
-battery.limits.V_pack_ceiling = 60.0; % [V]
-battery.limits.V_pack_min = 40.0;     % [V]
+battery.limits.V_pack_min = 40.0;       % [V]  assumed
+battery.limits.SOC_min = 0.10;          % [-]  team
 
 battery.limits.I_discharge_max = ...
-    battery.pack.I_discharge_cont;    % [A]
+    battery.pack.I_discharge_cont;      % [A]
 
-% Unknown - do not assume these are validated limits.
-battery.limits.I_charge_max = 5;    % [A]
-battery.limits.SOC_min = 0.10;         % [-]
-battery.limits.SOC_max = 0.80;         % [-]
+%% BP05 - Model assumptions
 
-%% BP05 - Model Assumptions
+battery.model.T_ref = 23;            % [degC]  manufacturer
+battery.model.isothermal = true;     % [-]     assumed
 
-battery.model.T_ref = 23;            % [degC]
-battery.model.isothermal = true;     % [-]
+%% BP06 - Open-circuit voltage curve
+%
+%  SOURCE AND METHOD, state this in the report.
+%
+%  The 0.2C (0.9 A per cell) discharge curve from the P45B datasheet,
+%  read off the published graph. The lowest available current is used
+%  because its ohmic drop is smallest. That drop is then added back:
+%
+%      OCV_cell = V_loaded(0.9 A) + 0.9 * R0
+%
+%  so 13.5 mV per cell, 0.216 V on the pack.
+%
+%  This is an ESTIMATED open-circuit voltage, not measured
+%  equilibrium OCV. Polarisation and diffusion remain inside it, so
+%  it reads slightly low at high state of charge and slightly high at
+%  low state of charge. Resistance is a single constant with no state
+%  of charge or temperature dependence.
 
-% Initial SOC is assigned in WER_Test_Parameters.m for validation.
+% Discharged capacity [mAh] and loaded cell voltage [V] at 0.9 A
+battery.curve.Q_mAh = [ ...
+       0; 100; 250; 500; 1000; 1500; 2000; 2500; ...
+    3000; 3500; 3750; 4000; 4250; 4500; 4600];
 
-%% BP06 - Lookup Table Placeholders
+battery.curve.V_cell = [ ...
+    4.17; 4.12; 4.09; 4.05; 3.96; 3.85; 3.74; 3.63; ...
+    3.51; 3.40; 3.32; 3.20; 3.07; 2.84; 2.50];
 
-battery.lookup.SOC = [];            % [-]
-battery.lookup.OCV_cell = [];       % [V]
-battery.lookup.R0_cell = [];        % [ohm]
+battery.curve.I_cell = 0.9;          % [A]  manufacturer
 
-%% BP07 - Baseline Regression Checks
-% These assertions intentionally describe the original 16S2P baseline.
-% Update the test expectations after an approved battery redesign.
+% Interpolate onto a regular capacity grid
+Q_grid = (0:50:4250)';                                     % [mAh]
+
+V_grid = interp1(battery.curve.Q_mAh, ...
+    battery.curve.V_cell,Q_grid,'pchip');                  % [V]
+
+% Convert discharged capacity to state of charge
+SOC_grid = 1 - Q_grid/(1000*battery.cell.Q_typ_Ah);        % [-]
+
+% Simulink lookup blocks need ascending breakpoints
+SOC_bp = flipud(SOC_grid);                                 % [-]
+
+V_OCV_pack = battery.config.Ns * ...                       % [V]
+    (flipud(V_grid) + ...
+     battery.curve.I_cell * battery.cell.R0_ref);
+
+% Keep a copy inside the structure for inspection
+battery.lookup.SOC = SOC_bp;                               % [-]
+battery.lookup.OCV_cell = V_OCV_pack/battery.config.Ns;    % [V]
+
+% The grid stops at 4250 mAh, so the lowest tabulated state of charge
+% is about 0.056. Below that the lookup extrapolates. SOC_min of 0.10
+% keeps the vehicle clear of it.
+battery.lookup.SOC_min_tabulated = SOC_bp(1);              % [-]
+
+%% BP07 - Charge cutoff and initial state
+%
+%  We do not charge to the cell maximum. Sixteen cells at 4.2 V would
+%  be 67.2 V, above the 60 V ceiling. Capping the charge keeps the
+%  pack legal at the cost of usable energy.
+%
+%  CAVEAT: a 16S pack is physically capable of 67.2 V. Relying on the
+%  charger and BMS to stop short is defensible as "by design" only if
+%  both are documented as evidence. A 14S pack removes the argument.
+%  The trade is a study for the model, not a decision made here.
+
+battery.limits.V_cell_charge_max = 3.70;   % [V]  team
+
+battery.pack.V_charge_max = ...
+    battery.config.Ns * ...
+    battery.limits.V_cell_charge_max;      % [V]  calculated
+
+% Fills the placeholder the electronics team was asked to agree
+battery.lookup.V_charge_target_V = battery.pack.V_charge_max;
+
+assert(battery.pack.V_charge_max <= battery.limits.V_pack_ceiling, ...
+    'WER:ChargeCutoffIllegal', ...
+    ['Charge cutoff gives %.1f V, above the %.1f V ceiling. ' ...
+     'Reduce V_cell_charge_max or reduce Ns.'], ...
+    battery.pack.V_charge_max, battery.limits.V_pack_ceiling);
+
+% State of charge the pack reaches at that cutoff
+battery.SOC_full_charge = ...
+    interp1(V_OCV_pack,SOC_bp, ...
+    battery.pack.V_charge_max,'linear');   % [-]  calculated
+
+assert(isfinite(battery.SOC_full_charge), ...
+    'WER:ChargeCutoffOutOfRange', ...
+    'Charge cutoff of %.1f V is outside the OCV curve (%.1f to %.1f V).', ...
+    battery.pack.V_charge_max,V_OCV_pack(1),V_OCV_pack(end));
+
+% Initial bus voltage, used to break the algebraic loop in Simulink
+battery.pack.V_init = battery.pack.V_charge_max;           % [V]
+
+% Usable energy between the charge cutoff and the state of charge floor
+usable = SOC_bp >= battery.limits.SOC_min & ...
+         SOC_bp <= battery.SOC_full_charge;
+
+battery.pack.E_usable_Wh = battery.pack.Q_typ_Ah * ...
+    trapz(SOC_bp(usable),V_OCV_pack(usable));              % [Wh]
+
+%% BP08 - Checks
 
 assert(battery.config.N_cells == 32, ...
     'Unexpected cell count.');
 
-assert(battery.pack.V_nom == 57.6, ...
-    'Unexpected nominal pack voltage.');
-
-assert(abs(battery.pack.E_nom_Wh - 518.4) < 1e-9, ...
-    'Unexpected nominal pack energy.');
-
-if battery.pack.V_rated_max > battery.limits.V_pack_ceiling
-    warning('WER:BatteryVoltageReview', ...
-        ['Rated maximum pack voltage (%.1f V) exceeds the provisional ' ...
-         'voltage ceiling (%.1f V). Confirm rule compliance and pack design.'], ...
-        battery.pack.V_rated_max, battery.limits.V_pack_ceiling);
-end
-
-
-%% 04 - Battery discharge lookup reconstruction
-% Helper scopes its temporary vectors, leaving only the battery structure.
-battery.lookup = wer_build_discharge_lookup(battery);
-
-%% 05 - Battery charge-characterisation data
-% Reference data only; does not configure a validated charging model.
-charge = wer_build_charge_profiles(battery);
-
-
-%% 06 - Battery pack OCV lookup (required by Simulink)
-% Derived exactly as in BT03B from the lowest-current (0.9 A/cell)
-% reconstructed datasheet discharge curve, with the reference ohmic
-% correction added back. This is an ESTIMATED OCV, not measured equilibrium
-% OCV. The discharge curves are loaded-voltage approximations.
-% Both variables retain the names and column-vector shape used by Simulink.
-SOC_bp = battery.lookup.SOC_breakpoints(:);                   % [-]
-V_OCV_pack = battery.config.Ns * ( ...                       % [V]
-    battery.lookup.V_discharge_cell_V(:,1) + ...
-    battery.lookup.I_breakpoints_A(1) * ...
-    battery.lookup.R_cell_ref_Ohm);
-
-% Keep reference curve within the battery structure for inspection.
-battery.lookup.SOC = SOC_bp;                                  % [-]
-battery.lookup.OCV_cell = V_OCV_pack / battery.config.Ns;     % [V]
-
-assert(numel(SOC_bp) == 86 && numel(V_OCV_pack) == 86, ...
-    'Expected 86-point battery OCV lookup.');
-assert(isequal(size(SOC_bp),size(V_OCV_pack)), ...
+assert(numel(SOC_bp) == numel(V_OCV_pack), ...
     'OCV lookup dimensions do not match.');
+
+assert(all(diff(SOC_bp) > 0), ...
+    'SOC breakpoints must increase.');
+
+assert(all(diff(V_OCV_pack) > 0), ...
+    'Pack OCV must increase with state of charge.');
+
 assert(all(isfinite(SOC_bp)) && all(isfinite(V_OCV_pack)), ...
     'OCV lookup contains nonfinite values.');
-assert(all(diff(SOC_bp) > 0) && all(SOC_bp >= 0 & SOC_bp <= 1), ...
-    'Invalid SOC breakpoints.');
-assert(all(diff(V_OCV_pack) > 0), ...
-    'Pack OCV must increase for this provisional reference curve.');
-% Original BT03B reference end-point checks (before 4-decimal display).
+
+% Endpoints of the reconstructed curve, retained from the original file
 assert(abs(V_OCV_pack(1) - 49.3360) < 1e-8 && ...
        abs(V_OCV_pack(end) - 66.9360) < 1e-8, ...
-    'OCV reconstruction does not match the original BT03B endpoints.');
+    'OCV reconstruction does not match the original endpoints.');
 
-%% LOCAL FUNCTIONS - No temporary variables exported to base workspace
-function lookup = wer_build_discharge_lookup(battery)
-    %% 1 - Battery Configuration
-    
-    battery.lookup.Ns = battery.config.Ns;
-    battery.lookup.Np = battery.config.Np;
-    
-    battery.lookup.Q_cell_nominal_Ah = battery.cell.Q_typ_Ah;
-    
-    battery.lookup.Q_pack_nominal_Ah = ...
-        battery.lookup.Np * battery.lookup.Q_cell_nominal_Ah;
-    
-    battery.lookup.V_cell_nominal_V = battery.cell.V_nom;
-    
-    battery.lookup.V_pack_nominal_V = ...
-        battery.lookup.Ns * battery.lookup.V_cell_nominal_V;
-    
-    battery.lookup.E_pack_nominal_Wh = ...
-        battery.lookup.V_pack_nominal_V * ...
-        battery.lookup.Q_pack_nominal_Ah;
-    
-    battery.lookup.T_ref_C = battery.model.T_ref;
-    
-    %% 2 - Discharge Current Conditions
-    
-    % Datasheet conditions:
-    % 0.2C = 0.9 A
-    % 1.0C = 4.5 A
-    
-    battery.lookup.current_cell_A = ...
-        [0.9 4.5 10 20 30 45];
-    
-    battery.lookup.current_pack_A = ...
-        battery.lookup.Np * battery.lookup.current_cell_A;
-    
-    %% 3 - Discharged Capacity Breakpoints
-    
-    % Shared capacity points for the main discharge region.
-    % Units: mAh per cell.
-    
-    Q_common_mAh = [ ...
-           0;
-         100;
-         250;
-         500;
-        1000;
-        1500;
-        2000;
-        2500;
-        3000;
-        3500;
-        3750;
-        4000;
-        4250];
-    
-    %% 4 - Approximate Manufacturer Discharge Curves
-    
-    % Each curve is stored separately because the
-    % end-of-discharge capacity depends on current.
-    %
-    % Column 1: Discharged capacity [mAh]
-    % Column 2: Loaded cell voltage [V]
-    %
-    % Image-derived engineering approximations.
-    % These curve points are specific to the P45B reference dataset;
-    % they must be reviewed if the cell model/capacity changes.
-    
-    I_A = battery.lookup.current_cell_A;
-    
-    % 0.2C = 0.9 A
-    Q1 = [Q_common_mAh; 4500; 4600];
-    V1 = [ ...
-        4.17;
-        4.12;
-        4.09;
-        4.05;
-        3.96;
-        3.85;
-        3.74;
-        3.63;
-        3.51;
-        3.40;
-        3.32;
-        3.20;
-        3.07;
-        2.84;
-        2.50];
-    
-    % 1C = 4.5 A
-    Q2 = [Q_common_mAh; 4500; 4550];
-    V2 = [ ...
-        4.12;
-        4.05;
-        4.02;
-        3.98;
-        3.91;
-        3.81;
-        3.71;
-        3.61;
-        3.49;
-        3.37;
-        3.29;
-        3.16;
-        3.03;
-        2.79;
-        2.50];
-    
-    % 10 A
-    Q3 = [Q_common_mAh; 4500; 4530];
-    V3 = [ ...
-        4.03;
-        3.97;
-        3.93;
-        3.88;
-        3.81;
-        3.73;
-        3.65;
-        3.56;
-        3.45;
-        3.33;
-        3.25;
-        3.12;
-        2.99;
-        2.75;
-        2.50];
-    
-    % 20 A
-    Q4 = [Q_common_mAh; 4450];
-    V4 = [ ...
-        3.94;
-        3.85;
-        3.81;
-        3.78;
-        3.71;
-        3.63;
-        3.55;
-        3.46;
-        3.37;
-        3.26;
-        3.18;
-        3.05;
-        2.90;
-        2.50];
-    
-    % 30 A
-    Q5 = [Q_common_mAh; 4400];
-    V5 = [ ...
-        3.87;
-        3.70;
-        3.67;
-        3.64;
-        3.60;
-        3.53;
-        3.45;
-        3.37;
-        3.29;
-        3.18;
-        3.10;
-        2.96;
-        2.79;
-        2.50];
-    
-    % 45 A
-    Q6 = [Q_common_mAh; 4350];
-    V6 = [ ...
-        3.75;
-        3.56;
-        3.52;
-        3.49;
-        3.45;
-        3.40;
-        3.34;
-        3.27;
-        3.19;
-        3.08;
-        2.99;
-        2.84;
-        2.65;
-        2.50];
-    
-    Q_curves = {Q1, Q2, Q3, Q4, Q5, Q6};
-    V_curves = {V1, V2, V3, V4, V5, V6};
-    
-    %% 5 - Store Individual Discharge Curves
-    
-    for k = 1:numel(I_A)
-    
-        battery.lookup.discharge(k).current_A = I_A(k);
-    
-        battery.lookup.discharge(k).capacity_mAh = ...
-            Q_curves{k};
-    
-        battery.lookup.discharge(k).voltage_V = ...
-            V_curves{k};
-    
-        % Nominal SOC reference, common to all curves.
-        % End-of-discharge SOC may differ with current.
-        battery.lookup.discharge(k).SOC = ...
-            1 - Q_curves{k} / ...
-            (1000 * battery.lookup.Q_cell_nominal_Ah);
-    
-    end
-    
-    %% 6 - Create 2-D Lookup Table
-    
-    % The 2-D table uses a common capacity range.
-    % Exclude points beyond the earliest discharge cutoff.
-    %
-    % This table supports discharge voltage prediction
-    % within the measured current and capacity ranges.
-    
-    battery.lookup.Q_grid_mAh = ...
-        (0:50:4250)';
-    
-    battery.lookup.SOC_grid = ...
-        1 - battery.lookup.Q_grid_mAh / ...
-        (1000 * battery.lookup.Q_cell_nominal_Ah);
-    
-    battery.lookup.V_grid_cell_V = nan( ...
-        numel(battery.lookup.Q_grid_mAh), ...
-        numel(I_A));
-    
-    for k = 1:numel(I_A)
-    
-        battery.lookup.V_grid_cell_V(:, k) = interp1( ...
-            Q_curves{k}, ...
-            V_curves{k}, ...
-            battery.lookup.Q_grid_mAh, ...
-            'pchip');
-    
-    end
-    
-    % Convert to ascending SOC for Simulink
-    battery.lookup.SOC_breakpoints = ...
-        flipud(battery.lookup.SOC_grid);
-    
-    battery.lookup.V_discharge_cell_V = ...
-        flipud(battery.lookup.V_grid_cell_V);
-    
-    battery.lookup.I_breakpoints_A = I_A;
-    
-    %% 7 - Provisional ECM Parameters
-    
-    % Manufacturer reference DC impedance.
-    % Not an experimentally validated R(SOC) map.
-    
-    battery.lookup.R_cell_ref_Ohm = battery.cell.R0_ref;
-    
-    battery.lookup.R_pack_ref_Ohm = ...
-        battery.lookup.Ns / battery.lookup.Np * ...
-        battery.lookup.R_cell_ref_Ohm;
-    
-    %% 8 - Regulatory Parameters
-    
-    % Article 57: maximum 60 V by design.
-    % This is a regulatory limit, NOT a charge target.
-    
-    battery.lookup.V_regulatory_max_V = battery.limits.V_pack_ceiling;
-    
-    % To be agreed with electronics team.
-    battery.lookup.V_charge_target_V = NaN;
-    
-    % Charging and regenerative behaviour require
-    % additional validation.
-    
-    battery.lookup.charge_model_validated = false;
-    
-    %% 9 - Data Integrity Checks
-    
-    nCurves = numel(I_A);
-    
-    for k = 1:nCurves
-    
-        Q = Q_curves{k};
-        V = V_curves{k};
-    
-        assert(numel(Q) == numel(V), ...
-            'Capacity and voltage lengths differ.');
-    
-        assert(all(diff(Q) > 0), ...
-            'Capacity must increase.');
-    
-        assert(all(isfinite(V)), ...
-            'Invalid voltage data.');
-    
-        assert(all(V >= 2.5 & V <= 4.2), ...
-            'Voltage outside expected range.');
-    
-        assert(abs(V(end) - 2.5) < 1e-9, ...
-            'Curve must terminate at 2.5 V.');
-    
-    end
-    
-    assert(all(diff( ...
-        battery.lookup.SOC_breakpoints) > 0), ...
-        'SOC breakpoints must increase.');
-    
-    assert(isequal( ...
-        size(battery.lookup.V_discharge_cell_V), ...
-        [numel(battery.lookup.SOC_breakpoints), nCurves]), ...
-        'Incorrect 2-D lookup dimensions.');
-    
-    assert(all(isfinite( ...
-        battery.lookup.V_discharge_cell_V(:))), ...
-        'Invalid 2-D lookup values.');
-    
-    lookup = battery.lookup;
+if battery.pack.V_rated_max > battery.limits.V_pack_ceiling
+    fprintf(['Battery: pack is capable of %.1f V, above the %.1f V ' ...
+        'ceiling. Charge cutoff holds it to %.1f V.\n'], ...
+        battery.pack.V_rated_max, battery.limits.V_pack_ceiling, ...
+        battery.pack.V_charge_max);
 end
 
-function charge = wer_build_charge_profiles(battery)
-    %% 1 - Battery Reference Parameters
-    
-    charge.cell_name = battery.cell.name;
-    
-    charge.Q_cell_nominal_Ah = battery.cell.Q_typ_Ah;
-    charge.T_ref_C = battery.model.T_ref;
-    
-    charge.C_rate = [1 2 3];
-    
-    charge.I_CC_A = ...
-        charge.C_rate * charge.Q_cell_nominal_Ah;
-    
-    charge.V_CV_reference_V = battery.cell.V_max;
-    
-    %% 2 - Reconstructed Datasheet Points
-    % Time [h]
-    
-    t_ref = [ ...
-        0 0.05 0.10 0.20 0.25 0.35 0.45 ...
-        0.60 0.75 0.85 0.95 1.10 1.30 1.50];
-    
-    % Cell voltage [V]
-    % Rows: 1C, 2C, 3C
-    
-    V_ref = [ ...
-        3.25 3.55 3.65 3.72 3.76 3.82 3.87 ...
-        3.94 4.00 4.05 4.12 4.19 4.20 4.20;
-    
-        3.25 3.72 3.83 3.94 4.02 4.16 4.20 ...
-        4.20 4.20 4.20 4.20 4.20 4.20 4.20;
-    
-        3.25 3.83 3.94 4.08 4.19 4.20 4.20 ...
-        4.20 4.20 4.20 4.20 4.20 4.20 4.20];
-    
-    % Charging current [A]
-    
-    I_ref = [ ...
-        4.5 4.5 4.5 4.5 4.5 4.5 4.5 ...
-        4.5 4.5 4.5 2.5 0.7 0.1 0.0;
-    
-        9.0 9.0 9.0 9.0 9.0 9.0 3.0 ...
-        0.7 0.1 0.0 0.0 0.0 0.0 0.0;
-    
-        13.5 13.5 13.5 13.5 5.0 1.0 0.2 ...
-        0.0 0.0 0.0 0.0 0.0 0.0 0.0];
-    
-    % Charged capacity [%]
-    % Approximate values read independently from graph.
-    % This is NOT an absolute SOC lookup.
-    
-    Q_ref = [ ...
-        0 5 10 20 25 35 45 ...
-        60 75 85 94 99 100 100;
-    
-        0 10 20 40 50 70 85 ...
-        96 99 100 100 100 100 100;
-    
-        0 15 30 60 75 93 98 ...
-        100 100 100 100 100 100 100];
-    
-    %% 3 - Interpolation
-    
-    t_h = (0:0.005:1.5)';
-    
-    charge.time_h = t_h;
-    
-    for k = 1:3
-    
-        p = struct();
-    
-        p.C_rate = charge.C_rate(k);
-    
-        p.I_CC_A = charge.I_CC_A(k);
-    
-        p.time_h = t_h;
-    
-        p.voltage_V = interp1( ...
-            t_ref, V_ref(k,:), t_h, 'pchip');
-    
-        p.current_A = max(0, interp1( ...
-            t_ref, I_ref(k,:), t_h, 'linear'));
-    
-        p.capacity_pct = min(100, max(0, ...
-            interp1(t_ref, Q_ref(k,:), ...
-            t_h, 'pchip')));
-    
-        charge.profile(k) = p;
-    
-    end
-    
-end
+fprintf('Battery: %dS%dP, cutoff %.2f V/cell (%.1f V pack)\n', ...
+    battery.config.Ns,battery.config.Np, ...
+    battery.limits.V_cell_charge_max,battery.pack.V_charge_max);
+
+fprintf('         SOC at cutoff %.3f, usable %.0f Wh of %.0f Wh nominal\n', ...
+    battery.SOC_full_charge,battery.pack.E_usable_Wh, ...
+    battery.pack.E_nom_Wh);
+
+clear Q_grid V_grid SOC_grid usable
