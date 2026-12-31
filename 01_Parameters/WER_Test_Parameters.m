@@ -1,6 +1,10 @@
 %% WER TEST PARAMETERS
 % Warwick Eco Racing - Shell Eco-marathon
 % Subsystem verification inputs and numerical tolerances
+%
+% Read by the verification Live Scripts in 03_Scripts. No Simulink
+% block references anything in this file: the model must run without
+% test parameters loaded.
 
 %% 01 - Initial Conditions
 
@@ -68,133 +72,117 @@ test_config.VD.tol.velocity = 0.05;      % [m/s]
 test_config.VD.tol.distance = 0.05;      % [m]
 test_config.VD.tol.angle = 1e-6;         % [rad]
 test_config.VD.tol.yaw_rate = 1e-5;      % [rad/s]
-%% PT01 - CHAIN DRIVE VALIDATION INPUTS
 
-PT01.motor_torque = 2.0;       % Torque per motor [N*m]
-PT01.vehicle_velocity = 5.0;   % Vehicle speed [m/s]
-
-
-%% PT02 - ELECTRIC MOTOR CANDIDATE DATABASE
-% Warwick Eco Racing - Shell Eco-marathon
+%% 08 - Powertrain Test Settings
 %
-% Manufacturer: Plettenberg
-% Motor family: ORBIT SG1
+% The powertrain is algebraic: no integrators, no states. Every test
+% is a single operating point read at the end of a short run, so the
+% step size carries no physical meaning here.
 %
-% All quantities use SI units unless explicitly stated.
-% Values are manufacturer specifications, not experimentally validated.
+% Motor specifications, motor selection and the model constants are
+% defined exclusively in WER_02_Powertrain_Parameters.m and the motor
+% library. Do not redefine powertrain.motor here.
+
+test_config.PT.stop_time = 1;        % [s]
+test_config.PT.step_size = 0.1;      % [s]
+
+%% 09 - Transmission Sweeps
+
+% Torque demand swept through zero to exercise the freewheel
+test_config.PT.torque = -2:0.25:6;         % [N*m]
+
+% Road speed held constant through the transmission sweep
+test_config.PT.sweep_velocity = 30/3.6;    % [m/s]
+
+%% 10 - Motor Comparison Settings
 %
-% Motor selection:
-%   1 = ORBIT SG1 VAC 6.8
-%   2 = ORBIT SG1 VAC 11.8
+% The motor test points are the manufacturer dynamometer data held in
+% the motor library, not defined here. Only the comparison window is
+% a test choice.
 %
-% Additional candidate motors can be appended later.
+% Below 1 N*m the 0.06 N*m discrepancy between the two sheets of the
+% supplier report dominates the relative error, and the vehicle never
+% operates there under load anyway.
 
+test_config.PT.motor_compare_min_torque = 1.0;   % [N*m]
 
-%% ============================================================
-%  PT02 - ELECTRIC MOTOR VERIFICATION PARAMETERS
-% =============================================================
+% Bus voltage held high during the motor comparison so the controller
+% never clips. This isolates the motor model from the controller.
+test_config.PT.motor_compare_voltage = 60;       % [V]
+
+%% 11 - Inverter Sweeps
+
+% Bus voltage swept below the usable range to exercise the
+% minimum-voltage guard
+test_config.PT.voltage = 0:2:60;     % [V]
+
+%% 12 - Controller Envelope Sweeps
+
+% Motor speed swept past the no-load point to trace the envelope
+test_config.PT.speed = 0:10:500;     % [rad/s]
+
+% A demand far above anything available, so the delivered torque
+% traces the envelope itself
+test_config.PT.envelope_demand = 20; % [N*m]
+
+%% 13 - Integrated Cruise Condition
 %
-% Warwick Eco Racing - Shell Eco-marathon BEV
+% The vehicle's own steady-state operating point, used by the energy
+% balance and freewheel gate tests.
+
+test_config.PT.cruise_torque = 0.457;     % [N*m]
+test_config.PT.cruise_velocity = 30/3.6;  % [m/s]
+test_config.PT.bus_voltage = 50.4;        % [V]
+
+%% 14 - Powertrain Numerical Tolerances
+
+test_config.PT.tol.force = 1e-9;       % [N]
+test_config.PT.tol.torque = 1e-9;      % [N*m]
+test_config.PT.tol.power = 1e-9;       % [W]
+test_config.PT.tol.efficiency = 1e-9;  % [-]
+
+%% 15 - Powertrain Measurement Acceptance Thresholds
 %
-% Verification model:
-%   Test_PT02_Electric_Motor.slx
+% Agreement with manufacturer dynamometer data is an acceptance
+% threshold agreed in advance, not a numerical tolerance. The model is
+% compared against measurement, so it cannot be expected to agree to
+% machine precision.
 %
-% Purpose:
-%   Verify motor torque limiting, mechanical power,
-%   electrical power, efficiency interpolation and
-%   operating-limit detection.
-%
-% IMPORTANT:
-%   Motor specifications, motor selection and efficiency
-%   lookup tables are defined exclusively in:
-%
-%   WER_02_Powertrain_Parameters.m
-%
-%   Do not redefine powertrain.motor or motor_candidates
-%   in this test parameter file.
-%
-% Units:
-%   Motor torque demand       [N*m]
-%   Motor angular speed       [rad/s]
-%   Motor rotational speed    [rpm]
-%   Mechanical power          [W]
-%   Electrical power          [W]
-%   Motor efficiency          [-]
-%   Operating-limit flag      [-]
+% Source: Golden Motor GM-BLDC108-1500W-Test-Report.xls, Sheet1.
 
-%% PT02 - BASELINE VERIFICATION INPUTS
+test_config.PT.accept.current = 2.0;      % [%]
+test_config.PT.accept.voltage = 2.0;      % [%]
+test_config.PT.accept.efficiency = 3.0;   % [percentage points]
+%% ========================================================
+%  PASTE INTO WER_Test_Parameters.m, AFTER SECTION 15
+%  ========================================================
 
-% Baseline operating point
-PT02.motor_torque_demand = 0.5;       % [N*m]
-PT02.motor_speed = 4500*2*pi/60;     % [rad/s]
+%% 16 - Battery Test Settings
 
-%% PT02 - VERIFICATION TEST CASES
-%
-% These are reference inputs for the MATLAB test runner.
-% Motor selection is controlled separately by the
-% physical powertrain parameter file.
+test_config.BT.stop_time = 100;         % [s] standard run length
+test_config.BT.step_size = 0.1;         % [s] solver step
+test_config.BT.charge_stop_time = 1;    % [s] charging check
 
-% PTM01 - Baseline motor operation
-PT02.tests.PTM01.torque = 0.5;       % [N*m]
-PT02.tests.PTM01.speed = ...
-    4500*2*pi/60;                    % [rad/s]
+%% 17 - Battery Current Sweeps
 
-% PTM02 - Zero torque demand
-PT02.tests.PTM02.torque = 0.0;       % [N*m]
-PT02.tests.PTM02.speed = ...
-    4500*2*pi/60;                    % [rad/s]
+test_config.BT.current = 0:2:20;        % [A] discharge sweep
+test_config.BT.cruise_current = 5.056;  % [A] steady 30 km/h draw
+test_config.BT.charge_current = -50;    % [A] rule check
 
-% PTM03 - Torque saturation
-PT02.tests.PTM03.torque = 10.0;      % [N*m]
-PT02.tests.PTM03.speed = ...
-    5000*2*pi/60;                    % [rad/s]
+%% 18 - Battery Range Test
 
-% PTM04 - Below published speed range
-PT02.tests.PTM04.torque = 0.5;       % [N*m]
-PT02.tests.PTM04.speed = ...
-    1500*2*pi/60;                    % [rad/s]
+% Chosen so the run ends above the lowest tabulated state of charge.
+% Going below it would put the lookup on its clipped end value, which
+% is held rather than interpolated and would flatten the voltage plot.
+test_config.BT.range_stop_time = 2800;  % [s]
 
-% PTM05 - Above published speed range
-PT02.tests.PTM05.torque = 0.5;       % [N*m]
-PT02.tests.PTM05.speed = ...
-    8500*2*pi/60;                    % [rad/s]
+%% 19 - Battery Tolerances
 
-% PTM06 - Mechanical/electrical power balance
-PT02.tests.PTM06.torque = 0.7;       % [N*m]
-PT02.tests.PTM06.speed = ...
-    6000*2*pi/60;                    % [rad/s]
-
-%% PT02 - NUMERICAL VERIFICATION TOLERANCES
-
-PT02.tolerance.torque = 1e-5;        % [N*m]
-PT02.tolerance.power = 1e-3;         % [W]
-PT02.tolerance.efficiency = 1e-5;    % [-]
-PT02.tolerance.saturation = 1e-6;    % [N*m]
-
-%% PT02 - TEST CONFIGURATION
-
-PT02.simulation.stop_time = 1.0;     % [s]
-
-% Motor candidates to verify:
-% 1 = Plettenberg ORBIT SG1 VAC 6.8
-% 2 = Plettenberg ORBIT SG1 VAC 11.8
-%
-% These IDs are used by the test runner and must not
-% overwrite powertrain.motor.selected_id.
-
-PT02.motor_ids = [1 2];             % [-]
-
-%% PT02 - DATA QUALITY INFORMATION
-
-% The motor datasets are preliminary digitised estimates.
-% Verification confirms computational consistency, not
-% experimental accuracy.
-%
-% Published full-load curves are generator-derived.
-% Motoring torque capability requires confirmation.
-%
-% Efficiency outside the supported dataset is estimated
-% numerically and must be flagged as unsupported.
-%
-% Inverter and motor-controller losses are excluded.
-% Regenerative braking is not included in PT02.
+% Coulomb counting, loss and energy are exact to solver precision.
+% Voltage is looser because the algebraic-loop Memory block delays
+% the bus by one step, so the comparison is made one sample back and
+% carries the residual of that alignment.
+test_config.BT.tol.SOC = 1e-6;
+test_config.BT.tol.voltage = 1e-4;
+test_config.BT.tol.power = 1e-6;
+test_config.BT.tol.energy = 1e-4;
