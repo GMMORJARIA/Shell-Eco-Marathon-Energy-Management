@@ -1,127 +1,73 @@
-
 %% WER TEST PARAMETERS
-% Warwick Eco Racing - Vehicle Model V2
-% Default values for validation simulations
+% Warwick Eco Racing - Shell Eco-marathon
+% Subsystem verification inputs and numerical tolerances
 
-%% 01 - Simulation Initial Conditions
+%% 01 - Initial Conditions
 
-sim_init.v0 = 0;                 % Initial velocity [m/s]
-sim_init.s0 = 0;                 % Initial distance [m]
+sim_init.v0 = 0;             % Initial velocity [m/s]
+sim_init.s0 = 0;             % Initial distance [m]
 
-%% 02 - Default Longitudinal Test Inputs
+%% 02 - Vehicle Dynamics Test Settings
 
-test_input.traction_N   = 0;     % Traction force [N]
-test_input.braking_N    = 0;     % Braking force [N]
-test_input.gradient_rad = 0;     % Road gradient [rad]
+test_config.VD.stop_time = 30;       % [s]
+test_config.VD.step_size = 0.01;     % [s]
 
-%% 03 - Simulation Settings
+%% 03 - Longitudinal Dynamics Sweeps
 
-test_config.longitudinal.stop_time = 30;  % Duration [s]
+% Applied traction force
+test_config.VD.traction = 0:50:250;  % [N]
 
-%% 04 - Default Input Profiles
-% Two points provide constant values over the simulation.
+% Initial velocity for coast-down
+test_config.VD.coast_speed = [10 20 30 40]/3.6; % [m/s]
 
-profile_time = [0; test_config.longitudinal.stop_time];
+% Applied braking force
+test_config.VD.braking = 0:100:500;  % [N]
+test_config.VD.brake_speed = 30/3.6; % [m/s]
 
-traction_profile = timeseries( ...
-    [test_input.traction_N; test_input.traction_N], profile_time);
+% Road gradient
+test_config.VD.gradient = atan((-10:2:10)/100); % [rad]
+test_config.VD.gradient_traction = 250;        % [N]
 
-braking_profile = timeseries( ...
-    [test_input.braking_N; test_input.braking_N], profile_time);
+%% 04 - Lateral Dynamics Sweeps
 
-gradient_profile = timeseries( ...
-    [test_input.gradient_rad; test_input.gradient_rad], profile_time);
+test_config.VD.corner_speed = [10 20 30 40]/3.6; % [m/s]
 
-traction_profile = setinterpmethod(traction_profile, 'zoh');
-braking_profile = setinterpmethod(braking_profile, 'zoh');
-gradient_profile = setinterpmethod(gradient_profile, 'zoh');
+test_config.VD.radius = [4 6 10 15 19.618 25 50 100]; % [m]
 
+test_config.VD.curvature = ...
+    [-0.25:0.01:0.25]; % [1/m]
 
-%% LATERAL DYNAMICS - DEFAULT TEST INPUTS
+%% 05 - Tyre Constraints Sweeps
 
-test_config.lateral.stop_time = 30;  % [s]
+test_config.VD.grip_traction = 0:50:1200; % [N]
 
-profile_time_lateral = [0; test_config.lateral.stop_time];
+test_config.VD.grip_speed = 30/3.6;      % [m/s]
 
-velocity_profile = timeseries( ...
-    [0; 0], profile_time_lateral);   % [m/s]
+test_config.VD.grip_curvature = ...
+    [0 0.05 0.10 0.15 0.20];            % [1/m]
 
-curvature_profile = timeseries( ...
-    [0; 0], profile_time_lateral);   % [1/m]
+%% 06 - Integrated Driving Manoeuvre
 
-velocity_profile = setinterpmethod(velocity_profile, 'zoh');
-curvature_profile = setinterpmethod(curvature_profile, 'zoh');
+% Columns:
+% Time [s], Traction [N], Braking [N],
+% Gradient [rad], Curvature [1/m]
 
-%% TYRE CONSTRAINTS - DEFAULT TEST INPUTS
+test_config.VD.manoeuvre = [
+     0   150    0   0   0;
+    10     0    0   0   0.05;
+    15     0  250   0   0;
+    25     0    0   0   0;
+    30     0    0   0   0
+];
 
-test_config.tyre.stop_time = 30;   % [s]
+%% 07 - Numerical Verification Tolerances
 
-profile_time_tyre = [0; test_config.tyre.stop_time];
-
-% Static axle loads on level ground [N]
-front_load_default = vehicle.mass * vehicle.g * ...
-    vehicle.lr / vehicle.wheelbase;
-
-rear_load_default = vehicle.mass * vehicle.g * ...
-    vehicle.lf / vehicle.wheelbase;
-
-% Default input profiles
-front_load_profile = timeseries( ...
-    [front_load_default; front_load_default], profile_time_tyre);
-
-rear_load_profile = timeseries( ...
-    [rear_load_default; rear_load_default], profile_time_tyre);
-
-lateral_force_profile = timeseries( ...
-    [0; 0], profile_time_tyre);
-
-traction_force_profile = timeseries( ...
-    [0; 0], profile_time_tyre);
-
-braking_force_profile = timeseries( ...
-    [0; 0], profile_time_tyre);
-
-tyre_curvature_profile = timeseries( ...
-    [0; 0], profile_time_tyre);
-
-% Zero-order-hold interpolation
-front_load_profile = setinterpmethod(front_load_profile, 'zoh');
-rear_load_profile = setinterpmethod(rear_load_profile, 'zoh');
-lateral_force_profile = setinterpmethod(lateral_force_profile, 'zoh');
-traction_force_profile = setinterpmethod(traction_force_profile, 'zoh');
-braking_force_profile = setinterpmethod(braking_force_profile, 'zoh');
-tyre_curvature_profile = setinterpmethod(tyre_curvature_profile, 'zoh');
-
-%% INTEGRATED VEHICLE DYNAMICS - DEFAULT TEST INPUTS
-
-test_config.integrated.stop_time = 30;  % [s]
-
-profile_time_integrated = ...
-    [0; test_config.integrated.stop_time];  % [s]
-
-integrated_traction_profile = timeseries( ...
-    [0; 0], profile_time_integrated);  % [N]
-
-integrated_braking_profile = timeseries( ...
-    [0; 0], profile_time_integrated);  % [N]
-
-integrated_gradient_profile = timeseries( ...
-    [0; 0], profile_time_integrated);  % [rad]
-
-integrated_curvature_profile = timeseries( ...
-    [0; 0], profile_time_integrated);  % [1/m]
-
-integrated_traction_profile = setinterpmethod( ...
-    integrated_traction_profile, 'zoh');
-
-integrated_braking_profile = setinterpmethod( ...
-    integrated_braking_profile, 'zoh');
-
-integrated_gradient_profile = setinterpmethod( ...
-    integrated_gradient_profile, 'zoh');
-
-integrated_curvature_profile = setinterpmethod( ...
-    integrated_curvature_profile, 'zoh');
+test_config.VD.tol.force = 1e-2;         % [N]
+test_config.VD.tol.acceleration = 1e-5;  % [m/s^2]
+test_config.VD.tol.velocity = 0.05;      % [m/s]
+test_config.VD.tol.distance = 0.05;      % [m]
+test_config.VD.tol.angle = 1e-6;         % [rad]
+test_config.VD.tol.yaw_rate = 1e-5;      % [rad/s]
 %% PT01 - CHAIN DRIVE VALIDATION INPUTS
 
 PT01.motor_torque = 2.0;       % Torque per motor [N*m]

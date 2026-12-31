@@ -4,23 +4,23 @@
 %% 1. Vehicle Properties
 % Use provisional total operating mass until component and driver masses
 % have been separately verified.
-vehicle.mass = 170;         % Total mass incl. driver [kg]
+vehicle.mass = 195;         % Total mass incl. driver [kg]
 vehicle.g = 9.81;           % Gravity [m/s^2]
 
 % Effective mass factor (rotational inertia)
 vehicle.mass_factor = 1.0;
 vehicle.mass_eff = vehicle.mass * vehicle.mass_factor;
 
-%% 2. Vehicle Geometry
+%% Vehicle Geometry
 
-vehicle.wheelbase = 1.5;    % Wheelbase [m]
-vehicle.cg_height = 0.35;   % CG height [m]
+vehicle.wheelbase = 1.700;       % Wheelbase [m]
+vehicle.track_front = 1.075;     % Front track width [m]
+vehicle.track_rear = 0.800;      % Rear track width [m]
 
-% Distance of CG from front axle
-vehicle.lf = 0.9;           % [m]
+vehicle.cg_height = 0.450;       % CG height [m]
 
-% Distance of CG from rear axle
-vehicle.lr = vehicle.wheelbase - vehicle.lf;
+vehicle.lf = 0.850;              % CG to front axle [m]
+vehicle.lr = vehicle.wheelbase - vehicle.lf; % CG to rear axle [m]
 
 %% 3. Aerodynamics
 
@@ -36,7 +36,7 @@ vehicle.Crr = 0.004;        % Rolling resistance coefficient [-]
 
 %% 5. Tyre and Wheel Properties
 
-vehicle.wheel_radius = 0.25; % Effective radius [m]
+vehicle.wheel_radius = 0.2752; % Effective radius [m]
 vehicle.mu = 0.8;           % Tyre-road friction coefficient [-]
 
 %% 6. Road Conditions
