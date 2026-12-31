@@ -1,0 +1,205 @@
+{
+  "name": "Plettenberg ORBIT SG1 VAC 11.8",
+  "id": "Plettenberg_VAC11p8",
+  "type": "BLDC outrunner starter-generator",
+  "supplier": "Plettenberg Elektromotoren",
+  "status": "evaluated, not procured - lead time exceeded the project window",
+  "datasheet": {
+    "url": "https://plettenbergmotors.com/wp-content/uploads/2026/06/Datasheet_ORBIT-SG1_VAC11.8_Version-1.0.pdf",
+    "version": "1.0",
+    "retrieved": "2026-12-31"
+  },
+  "catalogue": {
+    "V_nom": {
+      "value": 48,
+      "unit": "V",
+      "source": "team",
+      "note": "WER system voltage. The datasheet quotes no voltage range."
+    },
+    "P_rated": {
+      "value": 1000,
+      "unit": "W",
+      "source": "manufacturer",
+      "note": "above 7500 rpm - see notes"
+    },
+    "P_peak": {
+      "value": 1500,
+      "unit": "W",
+      "source": "manufacturer",
+      "note": "short duration until max sensor temperature, above 7500 rpm"
+    },
+    "T_rated": {
+      "value": null,
+      "unit": "Nm",
+      "source": "unknown",
+      "note": "not published, envelope is current and thermal limited"
+    },
+    "T_peak": {
+      "value": 7.0,
+      "unit": "Nm",
+      "source": "manufacturer",
+      "note": "peak starting torque, up to 1 s, sensor-guided ESC"
+    },
+    "eta_claimed": {
+      "value": null,
+      "unit": "-",
+      "source": "unknown",
+      "note": "datasheet gives an efficiency map image only, no numbers"
+    },
+    "speed_min_rpm": {
+      "value": 2000,
+      "unit": "rpm",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "speed_max_rpm": {
+      "value": 8000,
+      "unit": "rpm",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "mass": {
+      "value": 0.475,
+      "unit": "kg",
+      "source": "manufacturer",
+      "note": "with bearing kit, excluding cable. 0.425 kg bare."
+    },
+    "diameter": {
+      "value": 0.1,
+      "unit": "m",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "length": {
+      "value": 0.026,
+      "unit": "m",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "pole_count": {
+      "value": 20,
+      "unit": "-",
+      "source": "manufacturer",
+      "note": "10 pole pairs"
+    },
+    "engine_size_range": {
+      "value": "20-80 cc",
+      "unit": "-",
+      "source": "manufacturer",
+      "note": "this is a starter-generator, not a traction motor"
+    }
+  },
+  "electrical": {
+    "kv_dc": {
+      "value": 63,
+      "unit": "rpm/V",
+      "source": "manufacturer",
+      "note": "no-load speed constant"
+    },
+    "voltage_constant_ac": {
+      "value": 11.8,
+      "unit": "Vrms/1000rpm",
+      "source": "manufacturer",
+      "note": "no-load, phase RMS"
+    },
+    "R_line_to_line": {
+      "value": 0.45,
+      "unit": "ohm",
+      "source": "manufacturer",
+      "note": "excluding cable extension"
+    },
+    "L_line_to_line": {
+      "value": 0.00033,
+      "unit": "H",
+      "source": "manufacturer",
+      "note": ""
+    }
+  },
+  "thermal": {
+    "T_ambient_range": {
+      "value": [
+        -20,
+        60
+      ],
+      "unit": "degC",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "T_winding_max": {
+      "value": 120,
+      "unit": "degC",
+      "source": "manufacturer",
+      "note": "sensor measured"
+    },
+    "T_rotor_max": {
+      "value": 180,
+      "unit": "degC",
+      "source": "manufacturer",
+      "note": "sensor measured"
+    }
+  },
+  "constants": {
+    "Kt": {
+      "value": 0.15158,
+      "unit": "Nm/A",
+      "source": "assumed",
+      "note": "set equal to Ke. No dynamometer data, so commutation is unmodelled. Measurement on the Golden Motor put Kt about 14% above Ke."
+    },
+    "Ke": {
+      "value": 0.15158,
+      "unit": "V*s/rad",
+      "source": "calculated",
+      "note": "9.5493 / kv_dc, datasheet confirmed"
+    },
+    "R_eff": {
+      "value": 0.45,
+      "unit": "ohm",
+      "source": "calculated",
+      "note": "line-to-line resistance, two phases conducting in the DC-equivalent model"
+    },
+    "B": {
+      "value": 0.0004787,
+      "unit": "Nm*s/rad",
+      "source": "assumed",
+      "note": "PLACEHOLDER from an assumed 1.0 A no-load current. The datasheet does NOT publish no-load current. See notes for how to replace this with one number off the efficiency map."
+    }
+  },
+  "limits": {
+    "I_max_cont": {
+      "value": 20.8,
+      "unit": "A",
+      "source": "calculated",
+      "note": "rated power over nominal voltage"
+    },
+    "I_max_peak": {
+      "value": 31.3,
+      "unit": "A",
+      "source": "calculated",
+      "note": "peak power over nominal voltage"
+    }
+  },
+  "validity": {
+    "speed_rpm": {
+      "value": null,
+      "unit": "rpm",
+      "source": "unknown",
+      "note": "no measured data"
+    },
+    "torque_Nm": {
+      "value": null,
+      "unit": "Nm",
+      "source": "unknown",
+      "note": "no measured data"
+    }
+  },
+  "dyno_file": null,
+  "notes": [
+    "Datasheet confirmed on 2026-12-31. kv, resistance, inductance, poles, mass and dimensions all match the values previously held in WER_02_Powertrain_Parameters.m.",
+    "NO-LOAD CURRENT IS NOT PUBLISHED, so B is the one unfounded constant. To fix it you need ONE point off the efficiency map in the datasheet, not a digitised map. Read any single (speed, output power, efficiency) point, then solve Loss = ((T + B*w)/Kt)^2 * R_eff + B*w^2 for B, where T = P_mech/w and Loss = P_mech*(1/eta - 1). The map includes bearing losses and excludes rectification, which is exactly what B should represent.",
+    "RATED POWER APPLIES ABOVE 7500 RPM. At kv 63 rpm/V that needs 119 V, above the Shell Eco-marathon 60 V ceiling, so the rated output can never be reached on a legal bus. Useful power is set by current and thermal limits at the speed we actually run.",
+    "DO NOT USE the digitised CSVs in 01_Parameters/Motor_Data. Across 153 identical grid points the VAC6.8 and VAC11.8 maps differ by at most 0.0028 although the motors differ in kv, resistance and winding. Efficiency is clipped at exactly 0.70 and 0.92 and full-load power is a perfect straight line. Reconstruction artefacts, not measurements.",
+    "This is a starter-generator for 20-80 cc combustion engines, used here off-label as a traction motor. Say so in the report.",
+    "At 0.475 kg installed against the Golden Motor's 4.5 kg, spinning losses should be far lower. The model will quantify it once B is founded.",
+    "SPEED CHECK - FAILS. No-load 3024 rpm at 48 V and 3780 rpm at 60 V. WER needs 3354 rpm for 30 km/h at ratio 11.6, so this motor cannot reach 30 km/h on a 48 V bus and only just reaches it unloaded at the 60 V legal ceiling. It needs a substantially lower gear ratio or it is unusable."
+  ]
+}

@@ -1,292 +1,283 @@
-
-%% WARWICK ECO RACING - POWERTRAIN PARAMETERS
-% Shell Eco-marathon Urban Concept BEV
+%% WER - 02 Powertrain Parameters
+%  Shell Eco-marathon Urban Concept, battery electric
 %
-% PT01 - Chain and Sprocket Drive
-% PT02 - Electric Motor
+%  PT01  Chain, sprocket and freewheel
+%  PT02  Electric motor      (data lives in Motor_Library, loaded here)
+%  PT03  Inverter and motor controller
 %
-% All quantities use SI units unless otherwise stated.
-% Dimensionless parameters are denoted [-].
+%  SI units throughout. Dimensionless quantities marked [-].
 %
-% IMPORTANT:
-% Motor performance data are preliminary digitised estimates.
-% These are not independently validated manufacturer numerical tables.
+%  Source tag on every value:
+%    measured      measured on a rig, by us or by the manufacturer
+%    manufacturer  taken directly from a datasheet or catalogue
+%    calculated    derived from measured values, derivation shown
+%    literature    from a published paper or thesis
+%    rule          imposed by the Shell Eco-marathon regulations
+%    team          a decision the team has made
+%    assumed       an engineering estimate, to be replaced by data
+%
+%  Runs after WER_01 (vehicle) and before WER_03 (battery), so the vehicle
+%  struct is available here and the battery struct is NOT. Anything that
+%  needs bus voltage is computed inside Simulink from the live signal.
 
-%% ============================================================
-%  PT01 - CHAIN AND SPROCKET DRIVE
-% =============================================================
+clear powertrain
 
-powertrain.driven_axle = 'rear';
+%% ========================================================================
+%  PT01 - CHAIN, SPROCKET AND FREEWHEEL
+%  ========================================================================
+%
+%  Implemented in Simulink as two separate paths, so there is no
+%  algebraic loop:
+%
+%     speed    w_m = ratio * v / r_w
+%     torque   F_x = max(0, T_m) * n_m * ratio * eta_ch / r_w
+%
+%  The speed ratio is exact geometry: a chain is a positive drive and
+%  cannot slip. Losses can therefore only appear on the torque side,
+%  which is why efficiency multiplies torque and not speed.
 
-% Transmission parameters
-powertrain.transmission.ratio = 8.0;        % [-]
-powertrain.transmission.efficiency = 0.95;  % [-]
+powertrain.driven_axle = 'rear';                      % team
 
-% Motor configuration
-powertrain.configuration.motor_count = 1;  % [-]
-powertrain.configuration.dual_motor_split = 0.5; % [-]
+% ---- Transmission ratio -------------------------------------
+% Motor speed = ratio x wheel speed, torque multiplies by the same factor.
+% Working value from the transmission group. This is a gain, not a
+% structural choice, so it costs nothing to leave open. Sweep it (F08)
+% before anyone cuts a sprocket.
+powertrain.transmission.ratio = 11.6;                 % [-]  team, provisional
+powertrain.transmission.ratio_sweep = 4:0.4:16;       % [-]  team
 
-%% ============================================================
-%  PT02 - ELECTRIC MOTOR SELECTION
-% =============================================================
+% ---- Transmission efficiency --------------------------------
+% Two-stage roller chain, correctly tensioned and aligned. Spicer et al.
+% (2001) measured up to 98.6% on a single bicycle chain stage, rising with
+% sprocket ratio and chain tension. 0.975 per stage gives 0.951 for two.
+% Conservative. Measure ours before the report is final.
+powertrain.transmission.stages = 2;                   % [-]  team
+powertrain.transmission.efficiency = 0.95;            % [-]  assumed
 
-% Motor selection:
-% 1 = Plettenberg ORBIT SG1 VAC 6.8
-% 2 = Plettenberg ORBIT SG1 VAC 11.8
+% ---- Freewheel ----------------------------------------------
+% ARCHITECTURE, NOT A PARAMETER. Three consequences:
+%   1. Tractive force can never be negative. The motor cannot slow the car.
+%   2. During a glide the drivetrain is DISCONNECTED and contributes no
+%      drag. This is what makes pulse-and-glide viable.
+%   3. Regenerative braking is mechanically impossible. Setting
+%      inverter.regen_enabled true is not enough; the freewheel would have
+%      to be replaced by a clutch.
+%
+% The size of the prize is in the SELF-CHECK at the end of this file.
+powertrain.transmission.freewheel_fitted = true;      % [-]  team
 
-powertrain.motor.selected_id = 1;          % [-]
+% Residual drag while overrunning, referred to the wheel. A sprag or pawl
+% unit still has bearing and seal drag. Set to 0 for an ideal disconnect.
+powertrain.transmission.freewheel_drag = 0.05;        % [Nm] assumed
 
-%% 1. MANUFACTURER MOTOR DATABASE
+% ---- Motor configuration ------------------------------------
+powertrain.configuration.motor_count = 1;             % [-]  team
+powertrain.configuration.torque_split = 0.5;          % [-]  team, dual only
 
-motor_candidates = struct([]);
+%% ========================================================================
+%  PT02 - ELECTRIC MOTOR
+%  ========================================================================
+%
+%  All motor data lives in 01_Parameters/Motor_Library. One folder per
+%  motor: motor.json for the specifications and constants, plus an
+%  optional dyno_test.csv of measured points.
+%
+%  To change motor, change the string below. Nothing else in this file,
+%  and no block in Simulink, needs touching.
+%
+%  MODEL FORM. DC-equivalent constant current model of a brushless DC
+%  machine (Krykowski, as applied to a Shell Eco-marathon vehicle by
+%  Monteiro 2021, Section 3.5.4). Given shaft torque T and motor speed w:
+%
+%      I = (T + B*w) / Kt            bus current          [A]
+%      U = I*R_eff + Ke*w            bus voltage          [V]
+%      P_elec = U * I                electrical input     [W]
+%      eta    = T*w / (U*I)          motor efficiency     [-]
+%
+%  Four constants generate the efficiency map, the torque-speed envelope
+%  and the current draw. Nothing is digitised.
+%
+%  WHY Ke IS NOT EQUAL TO Kt. For an ideal machine the torque constant and
+%  the back-EMF constant are numerically equal in SI. On the Golden Motor
+%  the fitted values give Ke/Kt = 0.875. This is not a fitting error: the
+%  dynamometer measures DC BUS voltage and current, but six-step
+%  commutation means the current producing torque inside the machine
+%  exceeds the average bus current. Krykowski calls the ratio k_omega and
+%  predicts exactly this inequality (Monteiro Eqs. 3.35 and 3.39). Keeping
+%  the two constants separate absorbs the effect without needing phase
+%  inductance and pole-pair count.
+%
+%  CONSEQUENCE, STATE THIS IN THE REPORT: the model reproduces terminal
+%  behaviour (current, voltage, efficiency) to about 2%, but the internal
+%  split between copper and iron loss is indicative only. For the loss
+%  breakdown figure (F07) take iron loss from the no-load measurement and
+%  copper loss by difference.
 
-% -------------------------------------------------------------
-% Candidate 1 - VAC 6.8
-% -------------------------------------------------------------
+powertrain.motor.model_type = 'DC-equivalent constant current (Krykowski)';
 
-motor_candidates(1).name = 'Plettenberg ORBIT SG1 VAC 6.8';
-motor_candidates(1).type = 'BLDC Outrunner';
+% Options: GoldenMotor_BLDC108, Plettenberg_VAC6p8, Plettenberg_VAC11p8
+% Call WER_Load_Motor with no argument to list the library.
+powertrain.motor.selected = 'GoldenMotor_BLDC108';    % team
 
-motor_candidates(1).rated_power = 1000;       % [W]
-motor_candidates(1).peak_power = 1500;        % [W]
-motor_candidates(1).max_speed_rpm = 8000;     % [rpm]
+powertrain.motor.active = WER_Load_Motor(powertrain.motor.selected);
 
-motor_candidates(1).peak_start_torque = 7;    % [N*m]
-motor_candidates(1).peak_torque_duration = 1; % [s]
+m = powertrain.motor.active;
 
-motor_candidates(1).kv_dc = 109;              % [rpm/V DC]
-motor_candidates(1).voltage_constant = 6.8;   % [V RMS/1000 rpm]
+%% ---- Derived motor quantities -------------------------------
 
-motor_candidates(1).resistance_ll = 0.150;    % [ohm]
-motor_candidates(1).inductance_ll = 110e-6;   % [H]
+m.Kv_rpmV = 60 / (2*pi*m.Ke);                 % [rpm/V]   calculated
+m.k_omega = m.Ke / m.Kt;                      % [-]       calculated
+m.w_nl    = m.V_nom / m.Ke;                   % [rad/s]   calculated
+m.T_stall = m.Kt * m.V_nom / m.R_eff;         % [Nm]      calculated
 
-motor_candidates(1).mass = 0.425;             % [kg]
-motor_candidates(1).diameter = 0.100;         % [m]
-motor_candidates(1).length = 0.026;           % [m]
+% Rotational inertia referred to the wheel. Only matters during
+% acceleration. It scales with ratio^2, which is why a high ratio is not
+% free. Add powertrain.transmission.inertia_referred to vehicle.mass_eff.
+if isfield(m, 'inertia') && isfinite(m.inertia)
+    powertrain.transmission.inertia_motor = m.inertia;        % manufacturer
+else
+    powertrain.transmission.inertia_motor = 2.0e-4;           % [kg*m^2] assumed
+end
 
-motor_candidates(1).pole_count = 20;          % [-]
-motor_candidates(1).winding = 'Delta';
+powertrain.transmission.inertia_referred = ...
+    powertrain.configuration.motor_count * ...
+    powertrain.transmission.inertia_motor * ...
+    powertrain.transmission.ratio^2;          % [kg*m^2]  calculated
 
-% -------------------------------------------------------------
-% Candidate 2 - VAC 11.8
-% -------------------------------------------------------------
+powertrain.motor.active = m;
 
-motor_candidates(2).name = 'Plettenberg ORBIT SG1 VAC 11.8';
-motor_candidates(2).type = 'BLDC Outrunner';
+%% ---- Operating limits used by the controller ----------------
+% The torque-speed envelope is COMPUTED, not tabulated. The controller
+% takes the smallest of three limits:
+%
+%   voltage      T = Kt*(V_dc - Ke*w)/R_eff - B*w
+%   current      T = Kt*I_max - B*w
+%   mechanical   T = T_peak
+%
+% This is what stops the model demanding infinite torque at standstill,
+% and it falls out of the physics rather than from a lookup table. The
+% voltage limit uses the LIVE bus voltage, so top speed falls as the pack
+% discharges. That is a real effect and the model will show it. It is
+% computed in Simulink, not here, because the battery struct does not
+% exist yet when this file runs.
 
-motor_candidates(2).rated_power = 1000;       % [W]
-motor_candidates(2).peak_power = 1500;        % [W]
-motor_candidates(2).max_speed_rpm = 8000;     % [rpm]
+powertrain.motor.limits.T_peak     = m.T_peak;        % [Nm]
+powertrain.motor.limits.T_cont     = m.T_rated;       % [Nm]  NaN if unpublished
+powertrain.motor.limits.I_max      = m.I_max_peak;    % [A]
+powertrain.motor.limits.P_mech_max = m.P_peak;        % [W]
 
-motor_candidates(2).peak_start_torque = 7;    % [N*m]
-motor_candidates(2).peak_torque_duration = 1; % [s]
+%% ========================================================================
+%  PT03 - INVERTER AND MOTOR CONTROLLER
+%  ========================================================================
+% Efficiency is 1.00 DELIBERATELY. The dynamometer measured DC bus voltage
+% and current, so the controller's losses are already inside the fitted
+% constants. Putting 0.95 here would count them twice. Split it out only
+% when separate controller data exists.
+powertrain.inverter.efficiency    = 1.00;   % [-]  team, see note above
+powertrain.inverter.min_voltage   = 20.0;   % [V]  assumed
+powertrain.inverter.standby_power = 5.0;    % [W]  assumed
 
-motor_candidates(2).kv_dc = 63;               % [rpm/V DC]
-motor_candidates(2).voltage_constant = 11.8;  % [V RMS/1000 rpm]
+% Regeneration is DISABLED. A freewheel is fitted, so there is no
+% mechanical path for the wheels to drive the motor.
+powertrain.inverter.regen_enabled = false;  % [-]  team
 
-motor_candidates(2).resistance_ll = 0.450;    % [ohm]
-motor_candidates(2).inductance_ll = 330e-6;   % [H]
+%% ========================================================================
+%  ASSUMPTIONS REGISTER
+%  ========================================================================
+% Machine-readable, for the report's assumptions table. Motor entries come
+% from the library's own provenance tags, so they are not repeated here.
+%        name                              value                                   unit        source
+powertrain.meta = {
+ 'transmission.ratio'          powertrain.transmission.ratio          '-'        'team'
+ 'transmission.efficiency'     powertrain.transmission.efficiency     '-'        'assumed'
+ 'transmission.stages'         powertrain.transmission.stages         '-'        'team'
+ 'transmission.freewheel_drag' powertrain.transmission.freewheel_drag 'Nm'       'assumed'
+ 'transmission.inertia_motor'  powertrain.transmission.inertia_motor  'kg*m^2'   'assumed'
+ 'configuration.motor_count'   powertrain.configuration.motor_count   '-'        'team'
+ 'inverter.efficiency'         powertrain.inverter.efficiency         '-'        'team'
+ 'inverter.min_voltage'        powertrain.inverter.min_voltage        'V'        'assumed'
+ 'inverter.standby_power'      powertrain.inverter.standby_power      'W'        'assumed'
+};
 
-motor_candidates(2).mass = 0.425;             % [kg]
-motor_candidates(2).diameter = 0.100;         % [m]
-motor_candidates(2).length = 0.026;           % [m]
+%% ========================================================================
+%  SELF-CHECK
+%  ========================================================================
+% Cheap, so it runs every time. Paste the output into the report.
 
-motor_candidates(2).pole_count = 20;          % [-]
-motor_candidates(2).winding = 'Star';
+fprintf('\n=============== PT SELF-CHECK ===============\n');
+fprintf('Motor      : %s\n', m.name);
+fprintf('Constants  : Kt %.5f Nm/A, Ke %.5f V.s/rad, R %.4f ohm, B %.3e\n', ...
+    m.Kt, m.Ke, m.R_eff, m.B);
+fprintf('             Kv %.1f rpm/V, commutation factor Ke/Kt %.3f\n', ...
+    m.Kv_rpmV, m.k_omega);
+fprintf('No-load    : %.0f rpm at %.0f V\n', m.w_nl*60/(2*pi), m.V_nom);
+fprintf('Driveline  : ratio %.2f, %d stage(s), eta %.3f, %d motor(s), freewheel %d\n', ...
+    powertrain.transmission.ratio, powertrain.transmission.stages, ...
+    powertrain.transmission.efficiency, ...
+    powertrain.configuration.motor_count, ...
+    powertrain.transmission.freewheel_fitted);
 
-%% 2. LOAD MANUFACTURER-DERIVED DATA
+% ---- Predict the measured points, if the library has any ----
+if ~isempty(m.dyno)
 
-% Determine path relative to this parameter script.
-% Avoids machine-specific absolute paths.
+    V = m.dyno(:,1); I = m.dyno(:,2); T = m.dyno(:,4);
+    w = m.dyno(:,3) * 2*pi/60;
 
-parameter_dir = fileparts(mfilename('fullpath'));
-motor_data_root = fullfile(parameter_dir,'Motor_Data');
+    eta_meas = (T.*w) ./ (V.*I);
+    I_mod    = (T + m.B.*w) ./ m.Kt;
+    U_mod    = I_mod.*m.R_eff + m.Ke.*w;
+    eta_mod  = (T.*w) ./ (U_mod.*I_mod);
 
-motor_folders = { ...
-    'Plettenberg_VAC6.8', ...
-    'Plettenberg_VAC11.8'};
+    use = T >= 1.0;                     % the band the car will actually use
 
-power_files = { ...
-    'VAC6_Full_Load_Curve.csv', ...
-    'VAC11_Full_Load_Curve.csv'};
+    fprintf('\nVerification against %d measured points (T >= 1 Nm):\n', nnz(use));
+    fprintf('  current     RMS error  %.2f %%\n', ...
+        100*sqrt(mean(((I_mod(use)-I(use))./I(use)).^2)));
+    fprintf('  voltage     RMS error  %.2f %%\n', ...
+        100*sqrt(mean(((U_mod(use)-V(use))./V(use)).^2)));
+    fprintf('  efficiency  RMS error  %.2f points\n', ...
+        sqrt(mean((100*(eta_mod(use)-eta_meas(use))).^2)));
 
-efficiency_files = { ...
-    'VAC6_Efficiency_Digitised.csv', ...
-    'VAC11_Efficiency_Digitised.csv'};
+    [pk, ip] = max(eta_meas);
+    fprintf('  measured peak efficiency %.1f %% at %.0f rpm, %.2f Nm\n', ...
+        100*pk, m.dyno(ip,3), T(ip));
+    fprintf('  measured no-load input   %.0f W at %.0f rpm\n', ...
+        V(1)*I(1), m.dyno(1,3));
+end
 
-for k = 1:numel(motor_candidates)
+% ---- Where this car actually sits on the map ----------------
+if exist('vehicle', 'var') == 1
 
-    folder = fullfile(motor_data_root,motor_folders{k});
+    r_w = vehicle.wheel_radius;
+    N   = powertrain.transmission.ratio;
 
-    % Full-load output power data
-    P_table = readtable(fullfile(folder,power_files{k}));
+    fprintf('\nOperating point at ratio %.2f, r_w %.4f m:\n', N, r_w);
+    fprintf('   km/h    rpm   road load   T_motor   %% of T_peak\n');
 
-    motor_candidates(k).speed_bp_rpm = P_table{:,1}; % [rpm]
-    motor_candidates(k).power_limit = P_table{:,2};  % [W]
-
-    % Convert speed to SI units
-    motor_candidates(k).speed_bp = ...
-        motor_candidates(k).speed_bp_rpm .* 2*pi/60; % [rad/s]
-
-    % Derive torque from output power
-    motor_candidates(k).torque_limit = ...
-        motor_candidates(k).power_limit ./ ...
-        motor_candidates(k).speed_bp;                % [N*m]
-
-    % Efficiency map operating points
-    E_table = readtable(fullfile(folder,efficiency_files{k}));
-
-    motor_candidates(k).eff_speed_rpm = E_table{:,1}; % [rpm]
-    motor_candidates(k).eff_power = E_table{:,2};     % [W]
-
-    eta_raw = E_table{:,3};
-
-    % Accept efficiency as either fraction [-] or percent [%]
-    if max(eta_raw) > 1
-        eta_raw = eta_raw ./ 100;
+    for kmh = [25 30 40]
+        v  = kmh/3.6;
+        wm = v/r_w * N;
+        F  = 0.5*vehicle.rho*vehicle.CdA*v^2 + vehicle.Crr*vehicle.mass*vehicle.g;
+        Tm = F*r_w / (N * powertrain.transmission.efficiency);
+        fprintf('    %3d   %5.0f    %6.2f N    %6.3f      %5.1f %%\n', ...
+            kmh, wm*60/(2*pi), F, Tm, 100*Tm/m.T_peak);
     end
 
-    motor_candidates(k).efficiency = eta_raw;         % [-]
+    % What the freewheel is worth, at 30 km/h
+    w_c    = (30/3.6)/r_w * N;
+    F_drag = m.B * w_c * N * powertrain.transmission.efficiency / r_w;
+    fprintf('\nGlide at 30 km/h: a connected motor would drag %.1f N (%.0f W).\n', ...
+        F_drag, F_drag*30/3.6);
+    fprintf('The freewheel removes this. It is the case for pulse-and-glide.\n');
 
 end
 
-%% 3. SELECT ACTIVE MOTOR
+if isfinite(m.valid_speed_rpm)
+    fprintf('\nFit valid over %.0f to %.0f rpm, 0 to %.2f Nm.\n', ...
+        m.valid_speed_rpm(1), m.valid_speed_rpm(2), m.valid_torque(2));
+    fprintf('Flag any simulation sample outside that box.\n');
+end
 
-selected_id = powertrain.motor.selected_id;
+fprintf('=============================================\n');
 
-assert( ...
-    selected_id >= 1 && ...
-    selected_id <= numel(motor_candidates) && ...
-    selected_id == floor(selected_id), ...
-    'PT02: Invalid motor selection.');
-
-powertrain.motor.active = motor_candidates(selected_id);
-
-%% 4. DERIVED MOTOR PARAMETERS
-
-powertrain.motor.active.max_speed = ...
-    powertrain.motor.active.max_speed_rpm * 2*pi/60; % [rad/s]
-
-%% 5. PREPARE SIMULINK LOOKUP TABLES
-
-% 1-D full-load power limit lookup
-powertrain.motor.lookup.speed_bp = ...
-    powertrain.motor.active.speed_bp;                 % [rad/s]
-
-powertrain.motor.lookup.power_limit = ...
-    powertrain.motor.active.power_limit;              % [W]
-
-% Efficiency data currently stored as scattered operating points.
-% A regular 2-D grid will be generated after verifying the
-% interpolation and valid operating region.
-
-powertrain.motor.lookup.eff_speed_rpm = ...
-    powertrain.motor.active.eff_speed_rpm;            % [rpm]
-
-powertrain.motor.lookup.eff_power = ...
-    powertrain.motor.active.eff_power;                % [W]
-
-powertrain.motor.lookup.efficiency = ...
-    powertrain.motor.active.efficiency;               % [-]
-
-%% 6. DATA STATUS
-
-powertrain.motor.data_status = ...
-    'Preliminary digitised manufacturer performance data';
-
-%% PT02 - MOTOR EFFICIENCY LOOKUP GRID
-% Preliminary interpolation of digitised efficiency data.
-%
-% Inputs:
-% Motor speed [rpm]
-% Mechanical output power [W]
-%
-% Output:
-% Motor efficiency [-]
-
-motor = powertrain.motor.active;
-
-% Regular lookup-table breakpoints
-speed_bp_rpm = linspace(2000,8000,61);  % [rpm]
-power_bp = linspace(0,1050,106);        % [W]
-
-% Interpolate digitised scattered operating points
-F_eta = scatteredInterpolant( ...
-    motor.eff_speed_rpm(:), ...
-    motor.eff_power(:), ...
-    motor.efficiency(:), ...
-    'linear', ...
-    'none');
-
-% MATLAB ndgrid ordering matches Simulink 2-D lookup:
-% Dimension 1 = speed
-% Dimension 2 = power
-[S_grid,P_grid] = ndgrid(speed_bp_rpm,power_bp);
-
-eta_grid = F_eta(S_grid,P_grid);
-
-% Full-load power envelope [W]
-P_limit_grid = interp1( ...
-    motor.speed_bp_rpm, ...
-    motor.power_limit, ...
-    S_grid, ...
-    'linear', ...
-    NaN);
-
-% Mask operating points beyond the published envelope
-eta_grid(P_grid > P_limit_grid) = NaN;
-
-% Do not silently assign an efficiency to undefined points.
-powertrain.motor.lookup.eff_speed_bp = speed_bp_rpm; % [rpm]
-powertrain.motor.lookup.eff_power_bp = power_bp;     % [W]
-powertrain.motor.lookup.eff_table = eta_grid;       % [-]
-
-% Coverage diagnostics
-valid_points = isfinite(eta_grid);
-
-fprintf('PT02 efficiency lookup: %d / %d valid grid points.\n', ...
-    nnz(valid_points),numel(eta_grid));
-
-%% PT02 - SIMULATION EFFICIENCY LOOKUP
-
-% Preserve original grid, including undefined regions
-eta_raw = powertrain.motor.lookup.eff_table; % [-]
-
-% Identify points supported by the digitised data
-valid_mask = isfinite(eta_raw);
-
-% Build a nearest-neighbour fallback for undefined grid points.
-% This is a numerical fallback, NOT validated motor efficiency.
-
-F_nearest = scatteredInterpolant( ...
-    S_grid(valid_mask), ...
-    P_grid(valid_mask), ...
-    eta_raw(valid_mask), ...
-    'nearest', ...
-    'nearest');
-
-eta_sim = eta_raw;
-
-eta_sim(~valid_mask) = F_nearest( ...
-    S_grid(~valid_mask), ...
-    P_grid(~valid_mask));
-
-% Store both the numerical lookup and its support mask
-powertrain.motor.lookup.eff_table_sim = eta_sim;       % [-]
-powertrain.motor.lookup.eff_valid_mask = ...
-    double(valid_mask);                               % [-]
-
-% Verify numerical table
-assert(all(isfinite(eta_sim(:))), ...
-    'PT02: Simulation efficiency table contains invalid values.');
-
-fprintf('PT02 simulation efficiency table ready.\n');
-fprintf('Original valid coverage: %.1f %%\n', ...
-    100*nnz(valid_mask)/numel(valid_mask));
-%% PT03 - INVERTER PARAMETERS
-
-% Provisional constant efficiency until inverter data is available
-powertrain.inverter.efficiency = 0.95; % [-]
-
-% Minimum valid DC bus voltage
-powertrain.inverter.min_voltage = 1.0; % [V]
+clear m

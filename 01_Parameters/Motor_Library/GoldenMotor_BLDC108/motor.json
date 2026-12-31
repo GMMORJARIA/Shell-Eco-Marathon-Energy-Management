@@ -1,0 +1,155 @@
+{
+  "name": "Golden Motor BLDC-108 (HPM1.5KW)",
+  "id": "GoldenMotor_BLDC108",
+  "type": "BLDC",
+  "supplier": "goldenmotor.bike",
+  "status": "purchased 2026-12 for WER 2027 vehicle",
+  "catalogue": {
+    "V_nom": {
+      "value": 48,
+      "unit": "V",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "P_rated": {
+      "value": 1500,
+      "unit": "W",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "P_peak": {
+      "value": 3000,
+      "unit": "W",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "T_rated": {
+      "value": 4.0,
+      "unit": "Nm",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "T_peak": {
+      "value": 8.0,
+      "unit": "Nm",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "eta_claimed": {
+      "value": 0.85,
+      "unit": "-",
+      "source": "manufacturer",
+      "note": "quoted as over 85%"
+    },
+    "speed_min_rpm": {
+      "value": 3200,
+      "unit": "rpm",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "speed_max_rpm": {
+      "value": 5000,
+      "unit": "rpm",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "mass": {
+      "value": 4.5,
+      "unit": "kg",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "diameter": {
+      "value": 0.11,
+      "unit": "m",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "length": {
+      "value": 0.1,
+      "unit": "m",
+      "source": "manufacturer",
+      "note": ""
+    },
+    "ingress": {
+      "value": "IP54",
+      "unit": "-",
+      "source": "manufacturer",
+      "note": ""
+    }
+  },
+  "constants": {
+    "Kt": {
+      "value": 0.13003,
+      "unit": "Nm/A",
+      "source": "calculated",
+      "note": "least squares on dyno_test.csv, T = Kt*I - B*w"
+    },
+    "Ke": {
+      "value": 0.11378,
+      "unit": "V*s/rad",
+      "source": "calculated",
+      "note": "least squares on dyno_test.csv, U = I*R_eff + Ke*w"
+    },
+    "R_eff": {
+      "value": 0.2675,
+      "unit": "ohm",
+      "source": "calculated",
+      "note": "as Ke, absorbs commutation voltage drop"
+    },
+    "B": {
+      "value": 0.00092325,
+      "unit": "Nm*s/rad",
+      "source": "calculated",
+      "note": "as Kt, viscous plus iron referred to the shaft"
+    }
+  },
+  "limits": {
+    "I_max_cont": {
+      "value": 40,
+      "unit": "A",
+      "source": "assumed",
+      "note": "from the rated operating point"
+    },
+    "I_max_peak": {
+      "value": 80,
+      "unit": "A",
+      "source": "assumed",
+      "note": "from peak torque over Kt"
+    }
+  },
+  "validity": {
+    "speed_rpm": {
+      "value": [
+        3075,
+        4072
+      ],
+      "unit": "rpm",
+      "source": "measured",
+      "note": "range covered by dyno_test.csv"
+    },
+    "torque_Nm": {
+      "value": [
+        0,
+        4.93
+      ],
+      "unit": "Nm",
+      "source": "measured",
+      "note": "range covered by dyno_test.csv"
+    }
+  },
+  "dyno_file": "dyno_test.csv",
+  "dyno_torque_uncertainty": {
+    "value": 0.06,
+    "unit": "Nm",
+    "source": "measured",
+    "note": "Sheet1 vs Sheet2 offset in the supplier report"
+  },
+  "notes": [
+    "Constants fitted to the supplier dynamometer report, 11 points at a nominally 48 V bus.",
+    "The report file contains the same test twice. Every Sheet2 torque is exactly 0.06 Nm above Sheet1, lifting quoted peak efficiency from 87.3% to 89.0%. Neither is marked as corrected. Sheet1, the lower, is used here.",
+    "Ke/Kt = 0.875, not 1. The test measures DC bus voltage and current while six-step commutation makes the torque-producing current exceed the average bus current. Krykowski's k_omega. Keep the two constants separate.",
+    "Terminal behaviour (I, U, efficiency) reproduces to about 2%. The internal copper/iron loss split is indicative only, so take iron loss from the no-load point and copper by difference.",
+    "Measured no-load input is 114 W at 4072 rpm. This exceeds the WER road load at 30 km/h, so the motor is heavily oversized for this vehicle."
+  ]
+}
