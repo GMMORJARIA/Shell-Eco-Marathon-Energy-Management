@@ -5,3 +5,7 @@ PT03 Inverter and DC bus,1
 PT04 Torque-speed envelope,1
 PT05 Cruise energy balance,1
 PT06 Freewheel energy gate,1
+PT07 Coupling configurations,1
+PT08 Regenerative braking constraints,1
+PT09 Battery-dependent torque limitation,1
+PT10 Powertrain losses and coasting drag,1

@@ -186,3 +186,65 @@ test_config.BT.tol.SOC = 1e-6;
 test_config.BT.tol.voltage = 1e-4;
 test_config.BT.tol.power = 1e-6;
 test_config.BT.tol.energy = 1e-4;
+%% 20 - Extended Powertrain Verification
+
+% Extended motor speed sweep
+test_config.PT.speed = 0:10:600;       % [rad/s]
+
+% Test transmission ratios and efficiencies
+test_config.PT.ratio_test = [8 11.6 14];    % [-]
+test_config.PT.efficiency_test = ...
+    [0.85 0.90 0.95];                      % [-]
+
+% Coupling configuration sweep
+test_config.PT.coupling_id = 1:4;           % [-]
+test_config.PT.coupling_command = [0 1];    % [-]
+
+% Battery discharge power sensitivity
+test_config.PT.discharge_power = ...
+    [0 100 250 500 1000 2000 4000];         % [W]
+
+% Battery current sensitivity
+test_config.PT.discharge_current = ...
+    [0 5 10 20 40 60 90];                  % [A]
+
+%% 21 - Regenerative Braking Verification
+
+% Hypothetical test configuration only
+test_config.PT.regen_torque = 2;           % [Nm]
+test_config.PT.regen_power = 1000;         % [W]
+test_config.PT.regen_efficiency = 0.80;    % [-]
+
+test_config.PT.regen_force = 0:50:500;     % [N]
+
+test_config.PT.charge_power = ...
+    [0 100 250 500];                       % [W]
+
+test_config.PT.charge_current = 10;        % [A]
+
+test_config.PT.available_grip = 300;      % [N]
+
+%% 22 - BMS Verification Settings
+
+% Test SOC below, within and above operating boundaries
+test_config.BT.SOC_test = [ ...
+    battery.bms.min_SOC-0.01, ...
+    battery.bms.min_SOC, ...
+    (battery.bms.min_SOC+battery.bms.max_SOC)/2, ...
+    battery.bms.max_SOC, ...
+    battery.bms.max_SOC+0.01];
+
+% Hypothetical charge acceptance for verification
+test_config.BT.BMS_charge_current = 10;    % [A]
+
+% Battery operating current sweep
+test_config.BT.BMS_current = ...
+    [-20 -10 -1 0 10 45 90 110];           % [A]
+
+%% 23 - Extended Verification Tolerances
+
+test_config.PT.tol.loss = 1e-6;            % [W]
+test_config.PT.tol.current = 1e-6;         % [A]
+
+test_config.BT.tol.current = 1e-6;         % [A]
+test_config.BT.tol.BMS_power = 1e-5;       % [W]
