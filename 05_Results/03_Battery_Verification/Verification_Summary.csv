@@ -5,3 +5,6 @@ BT03 Ohmic drop,1
 BT04 Pack loss,1
 BT05 Energy accounting,1
 BT06 Regulatory voltage check,1
+BT07 BMS discharge limits,1
+BT08 BMS charge acceptance,1
+BT09 BMS operating violation,1
