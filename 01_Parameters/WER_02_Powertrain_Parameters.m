@@ -1,9 +1,12 @@
 %% WER - 02 Powertrain Parameters
 %  Shell Eco-marathon Urban Concept, battery electric
 %
-%  PT01  Chain, sprocket and freewheel
+%  PT01  Transmission and mechanical coupling
 %  PT02  Electric motor      (data lives in Motor_Library, loaded here)
-%  PT03  Inverter and motor controller
+%  PT03  Inverter
+%  PT04  Motor controller limits
+%  PT05  Regenerative braking
+%  PT06  Powertrain losses (derived in Simulink)
 %
 %  SI units throughout. Dimensionless quantities marked [-].
 %
@@ -23,56 +26,94 @@
 clear powertrain
 
 %% ========================================================================
-%  PT01 - CHAIN, SPROCKET AND FREEWHEEL
+%  PT01 - TRANSMISSION AND DRIVETRAIN CONFIGURATION
 %  ========================================================================
+% Alternative configurations are parameters for the extended model.
+% Existing Simulink blocks must be extended before alternatives are run.
 %
-%  Implemented in Simulink as two separate paths, so there is no
-%  algebraic loop:
-%
-%     speed    w_m = ratio * v / r_w
-%     torque   F_x = max(0, T_m) * n_m * ratio * eta_ch / r_w
-%
-%  The speed ratio is exact geometry: a chain is a positive drive and
-%  cannot slip. Losses can therefore only appear on the torque side,
-%  which is why efficiency multiplies torque and not speed.
+% Positive drive: w_m = ratio*v/r_w; F_x = T_m*n_m*ratio*eta/r_w.
+% Reverse power uses its own efficiency and coupling permissions.
 
-powertrain.driven_axle = 'rear';                      % team
+%% Driven axle and wheels
 
-% ---- Transmission ratio -------------------------------------
-% Motor speed = ratio x wheel speed, torque multiplies by the same factor.
-% Working value from the transmission group. This is a gain, not a
-% structural choice, so it costs nothing to leave open. Sweep it (F08)
-% before anyone cuts a sprocket.
-powertrain.transmission.ratio = 11.6;                 % [-]  team, provisional
-powertrain.transmission.ratio_sweep = 4:0.4:16;       % [-]  team
+% Driven axle: 'front' or 'rear'
+powertrain.driven_axle = 'rear';                     % [-] team
 
-% ---- Transmission efficiency --------------------------------
-% Two-stage roller chain, correctly tensioned and aligned. Spicer et al.
-% (2001) measured up to 98.6% on a single bicycle chain stage, rising with
-% sprocket ratio and chain tension. 0.975 per stage gives 0.951 for two.
-% Conservative. Measure ours before the report is final.
-powertrain.transmission.stages = 2;                   % [-]  team
-powertrain.transmission.efficiency = 0.95;            % [-]  assumed
+% 1 = Left wheel only
+% 2 = Right wheel only
+% 3 = Both wheels on the selected axle
+powertrain.configuration.driven_wheel_id = 3;       % [-] assumed, confirm
 
-% ---- Freewheel ----------------------------------------------
-% ARCHITECTURE, NOT A PARAMETER. Three consequences:
-%   1. Tractive force can never be negative. The motor cannot slow the car.
-%   2. During a glide the drivetrain is DISCONNECTED and contributes no
-%      drag. This is what makes pulse-and-glide viable.
-%   3. Regenerative braking is mechanically impossible. Setting
-%      inverter.regen_enabled true is not enough; the freewheel would have
-%      to be replaced by a clutch.
-%
-% The size of the prize is in the SELF-CHECK at the end of this file.
-powertrain.transmission.freewheel_fitted = true;      % [-]  team
+% Motor count is independent of driven-wheel count.
+% Current electrical model is single-motor only.
+powertrain.configuration.motor_count = 1;           % [-] team
+powertrain.configuration.torque_split = 0.5;        % [-] team, reserved for dual motor
 
-% Residual drag while overrunning, referred to the wheel. A sprag or pawl
-% unit still has bearing and seal drag. Set to 0 for an ideal disconnect.
-powertrain.transmission.freewheel_drag = 0.05;        % [Nm] assumed
+%% Transmission selection
 
-% ---- Motor configuration ------------------------------------
-powertrain.configuration.motor_count = 1;             % [-]  team
-powertrain.configuration.torque_split = 0.5;          % [-]  team, dual only
+% 1 = Chain and sprocket
+% 2 = Belt and pulley
+% 3 = Planetary gearbox
+% 4 = Direct drive
+powertrain.transmission.type_id = 1;                % [-] team
+
+% Enter the ratio, stages and efficiencies for the selected hardware.
+% Values below describe the baseline two-stage chain, not alternatives.
+powertrain.transmission.ratio = 11.6;               % [-] team, provisional
+powertrain.transmission.ratio_sweep = 4:0.4:16;      % [-] team
+powertrain.transmission.stages = 2;                 % [-] team
+powertrain.transmission.efficiency = 0.95;          % [-] assumed
+powertrain.transmission.reverse_efficiency = 0.95;  % [-] assumed, unvalidated
+
+%% Mechanical coupling selection
+
+% 1 = Permanently coupled drivetrain
+% 2 = Conventional one-way freewheel
+% 3 = Selectable clutch
+% 4 = Freewheel with selectable lock-up/bypass
+powertrain.transmission.coupling_id = 2;            % [-] team
+
+% Residual freewheel drag referred to the wheel (not yet implemented).
+powertrain.transmission.freewheel_drag = 0.05;      % [Nm] assumed
+
+%% Configuration checks and derived values
+
+assert(any(strcmp(powertrain.driven_axle, {'front','rear'})), ...
+    'PT01: Driven axle must be front or rear.');
+assert(ismember(powertrain.configuration.driven_wheel_id,1:3), ...
+    'PT01: Invalid driven-wheel selection.');
+assert(ismember(powertrain.transmission.type_id,1:4), ...
+    'PT01: Invalid transmission selection.');
+assert(ismember(powertrain.transmission.coupling_id,1:4), ...
+    'PT01: Invalid coupling selection.');
+assert(powertrain.configuration.motor_count == 1, ...
+    'PT01: Dual-motor electrical accounting is not implemented.');
+assert(isfinite(powertrain.transmission.ratio) && ...
+    powertrain.transmission.ratio > 0, 'PT01: Invalid ratio.');
+assert(ismember(powertrain.transmission.stages,0:100), ...
+    'PT01: Stages must be a nonnegative integer.');
+assert(powertrain.transmission.efficiency > 0 && ...
+    powertrain.transmission.efficiency <= 1 && ...
+    powertrain.transmission.reverse_efficiency > 0 && ...
+    powertrain.transmission.reverse_efficiency <= 1, ...
+    'PT01: Efficiencies must be in (0,1].');
+if powertrain.transmission.type_id == 4
+    assert(powertrain.transmission.ratio == 1 && ...
+        powertrain.transmission.stages == 0, ...
+        'PT01: Direct drive requires ratio = 1 and stages = 0.');
+end
+
+% Retain existing field for compatibility with the current model.
+powertrain.transmission.freewheel_fitted = ...
+    ismember(powertrain.transmission.coupling_id,[2 4]); % [-]
+
+powertrain.configuration.driven_wheel_count = ...
+    1 + (powertrain.configuration.driven_wheel_id == 3); % [-]
+
+% Straight-line approximation for available axle grip.
+% Actual single-wheel grip depends on lateral load transfer.
+powertrain.configuration.axle_grip_fraction = ...
+    powertrain.configuration.driven_wheel_count / 2;    % [-]
 
 %% ========================================================================
 %  PT02 - ELECTRIC MOTOR
@@ -132,11 +173,13 @@ m.T_stall = m.Kt * m.V_nom / m.R_eff;         % [Nm]      calculated
 
 % Rotational inertia referred to the wheel. Only matters during
 % acceleration. It scales with ratio^2, which is why a high ratio is not
-% free. Add powertrain.transmission.inertia_referred to vehicle.mass_eff.
+% free. Stored for a future extension; not applied to the verified VD model.
 if isfield(m, 'inertia') && isfinite(m.inertia)
-    powertrain.transmission.inertia_motor = m.inertia;        % manufacturer
+    powertrain.transmission.inertia_motor = m.inertia;        % [kg*m^2] manufacturer
+    inertia_source = 'manufacturer';
 else
     powertrain.transmission.inertia_motor = 2.0e-4;           % [kg*m^2] assumed
+    inertia_source = 'assumed';
 end
 
 powertrain.transmission.inertia_referred = ...
@@ -166,8 +209,16 @@ powertrain.motor.limits.T_cont     = m.T_rated;       % [Nm]  NaN if unpublished
 powertrain.motor.limits.I_max      = m.I_max_peak;    % [A]
 powertrain.motor.limits.P_mech_max = m.P_peak;        % [W]
 
+% PT04 extension: additional operating constraints.
+% Peak and continuous values are kept separate. Existing peak settings
+% are retained for baseline regression, not treated as continuous ratings.
+powertrain.motor.limits.I_cont = m.I_max_cont;        % [A]
+powertrain.motor.limits.P_cont = m.P_rated;           % [W]
+powertrain.motor.limits.w_max = m.speed_max_rpm*2*pi/60; % [rad/s] provisional
+% Catalogue speed maximum is not necessarily a verified safe overspeed limit.
+
 %% ========================================================================
-%  PT03 - INVERTER AND MOTOR CONTROLLER
+%  PT03 - INVERTER
 %  ========================================================================
 % Efficiency is 1.00 DELIBERATELY. The dynamometer measured DC bus voltage
 % and current, so the controller's losses are already inside the fitted
@@ -177,9 +228,38 @@ powertrain.inverter.efficiency    = 1.00;   % [-]  team, see note above
 powertrain.inverter.min_voltage   = 20.0;   % [V]  assumed
 powertrain.inverter.standby_power = 5.0;    % [W]  assumed
 
-% Regeneration is DISABLED. A freewheel is fitted, so there is no
-% mechanical path for the wheels to drive the motor.
-powertrain.inverter.regen_enabled = false;  % [-]  team
+%% ========================================================================
+%  PT05 - REGENERATIVE BRAKING
+%  ========================================================================
+% Baseline vehicle cannot regenerate through a conventional freewheel.
+% The values below prepare the future alternative configurations; they
+% do not enable reverse current in the existing Simulink model.
+powertrain.regen.enabled = false;                   % [-] team
+powertrain.regen.efficiency = 0.80;                 % [-] assumed, feasibility only
+powertrain.regen.max_torque = 0;                    % [Nm] uncharacterised
+powertrain.regen.max_power = 0;                     % [W] uncharacterised
+powertrain.regen.min_speed = 1.0;                   % [m/s] assumed
+
+assert(powertrain.regen.efficiency > 0 && ...
+    powertrain.regen.efficiency <= 1, ...
+    'PT05: Invalid regeneration efficiency.');
+assert(all(isfinite([powertrain.regen.max_torque, ...
+    powertrain.regen.max_power, powertrain.regen.min_speed])) && ...
+    all([powertrain.regen.max_torque, powertrain.regen.max_power, ...
+    powertrain.regen.min_speed] >= 0), 'PT05: Invalid generating limits.');
+assert(~powertrain.regen.enabled || ...
+    powertrain.transmission.coupling_id ~= 2, ...
+    'PT05: Regeneration requires a bidirectional coupling.');
+if powertrain.regen.enabled && ...
+        (powertrain.regen.max_torque == 0 || powertrain.regen.max_power == 0)
+    warning('PT05: Regeneration selected but generating limits are zero.');
+end
+
+% Compatibility alias: one master regeneration setting.
+powertrain.inverter.regen_enabled = powertrain.regen.enabled; % [-]
+
+% Battery charge acceptance will be supplied by the BMS at runtime.
+% No battery struct is available when this script runs.
 
 %% ========================================================================
 %  ASSUMPTIONS REGISTER
@@ -188,11 +268,21 @@ powertrain.inverter.regen_enabled = false;  % [-]  team
 % from the library's own provenance tags, so they are not repeated here.
 %        name                              value                                   unit        source
 powertrain.meta = {
+ 'driven_axle' powertrain.driven_axle '[-]' 'team'
+ 'configuration.driven_wheel_id' powertrain.configuration.driven_wheel_id '[-]' 'assumed'
+ 'transmission.type_id' powertrain.transmission.type_id '[-]' 'team'
+ 'transmission.coupling_id' powertrain.transmission.coupling_id '[-]' 'team'
+ 'transmission.reverse_efficiency' powertrain.transmission.reverse_efficiency '[-]' 'assumed'
+ 'regen.enabled' powertrain.regen.enabled '[-]' 'team'
+ 'regen.efficiency' powertrain.regen.efficiency '[-]' 'assumed'
+ 'regen.max_torque' powertrain.regen.max_torque 'Nm' 'uncharacterised'
+ 'regen.max_power' powertrain.regen.max_power 'W' 'uncharacterised'
+ 'regen.min_speed' powertrain.regen.min_speed 'm/s' 'assumed'
  'transmission.ratio'          powertrain.transmission.ratio          '-'        'team'
  'transmission.efficiency'     powertrain.transmission.efficiency     '-'        'assumed'
  'transmission.stages'         powertrain.transmission.stages         '-'        'team'
  'transmission.freewheel_drag' powertrain.transmission.freewheel_drag 'Nm'       'assumed'
- 'transmission.inertia_motor'  powertrain.transmission.inertia_motor  'kg*m^2'   'assumed'
+ 'transmission.inertia_motor'  powertrain.transmission.inertia_motor  'kg*m^2'   inertia_source
  'configuration.motor_count'   powertrain.configuration.motor_count   '-'        'team'
  'inverter.efficiency'         powertrain.inverter.efficiency         '-'        'team'
  'inverter.min_voltage'        powertrain.inverter.min_voltage        'V'        'assumed'
@@ -216,6 +306,10 @@ fprintf('Driveline  : ratio %.2f, %d stage(s), eta %.3f, %d motor(s), freewheel 
     powertrain.transmission.efficiency, ...
     powertrain.configuration.motor_count, ...
     powertrain.transmission.freewheel_fitted);
+fprintf('Layout: %s axle, %d driven wheel(s), coupling ID %d, transmission ID %d\n', ...
+    powertrain.driven_axle, powertrain.configuration.driven_wheel_count, ...
+    powertrain.transmission.coupling_id,powertrain.transmission.type_id);
+fprintf('Regeneration enabled: %d\n',powertrain.regen.enabled);
 
 % ---- Predict the measured points, if the library has any ----
 if ~isempty(m.dyno)
@@ -265,14 +359,16 @@ if exist('vehicle', 'var') == 1
 
     % What the freewheel is worth, at 30 km/h
     w_c    = (30/3.6)/r_w * N;
-    F_drag = m.B * w_c * N * powertrain.transmission.efficiency / r_w;
+    F_drag = m.B * w_c * N / (powertrain.transmission.reverse_efficiency*r_w);
     fprintf('\nGlide at 30 km/h: a connected motor would drag %.1f N (%.0f W).\n', ...
         F_drag, F_drag*30/3.6);
-    fprintf('The freewheel removes this. It is the case for pulse-and-glide.\n');
+    fprintf('Ideal decoupling avoids connected motor drag; estimate only.\n');
 
 end
 
-if isfinite(m.valid_speed_rpm)
+if isfield(m,'valid_speed_rpm') && numel(m.valid_speed_rpm) == 2 && ...
+        all(isfinite(m.valid_speed_rpm)) && isfield(m,'valid_torque') && ...
+        numel(m.valid_torque) == 2 && all(isfinite(m.valid_torque))
     fprintf('\nFit valid over %.0f to %.0f rpm, 0 to %.2f Nm.\n', ...
         m.valid_speed_rpm(1), m.valid_speed_rpm(2), m.valid_torque(2));
     fprintf('Flag any simulation sample outside that box.\n');
@@ -280,4 +376,4 @@ end
 
 fprintf('=============================================\n');
 
-clear m
+clear m inertia_source
