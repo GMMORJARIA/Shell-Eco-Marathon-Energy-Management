@@ -217,3 +217,23 @@ fprintf('         SOC at cutoff %.3f, usable %.0f Wh of %.0f Wh nominal\n', ...
     battery.pack.E_nom_Wh);
 
 clear Q_grid V_grid SOC_grid usable
+%% BP09 - Battery Management System
+
+% Allowable state of charge range
+battery.bms.min_SOC = battery.limits.SOC_min;    % [-]
+battery.bms.max_SOC = battery.SOC_full_charge;   % [-]
+
+% Allowable operating voltage range
+battery.bms.min_voltage = ...
+    battery.limits.V_pack_min;                  % [V]
+
+battery.bms.max_voltage = ...
+    min(battery.pack.V_charge_max, ...
+        battery.limits.V_pack_ceiling);         % [V]
+
+% Provisional discharge current limit
+battery.bms.max_discharge_current = ...
+    battery.limits.I_discharge_max;             % [A]
+
+% Charging disabled for baseline driving simulation
+battery.bms.max_charge_current = 0;             % [A]
