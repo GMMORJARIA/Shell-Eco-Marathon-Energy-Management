@@ -1,0 +1,6 @@
+Circuit,Status,Notes
+Flat_Test,PASS,Geometry 1000.00 m/lap; 1 laps; 0 stops; official 1000.0 m
+SEM_Poland_2026,PASS,Geometry 1319.64 m/lap; 11 laps; 11 stops; official 14600.0 m
+SEM_Qatar_2026,PASS,Geometry 3680.02 m/lap; 4 laps; 8 stops; official 14800.0 m
+SEM_USA_2026,PASS,Geometry 3834.01 m/lap; 4 laps; 8 stops; official 15330.0 m
+SEM_Brazil_2026,NOT RUN,Brazil coordinates unavailable; metadata only

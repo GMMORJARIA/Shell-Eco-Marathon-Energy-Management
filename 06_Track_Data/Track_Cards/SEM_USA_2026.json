@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "SEM_USA_2026",
+  "name": "Indianapolis Motor Speedway",
+  "country": "United States",
+  "category": "Urban Concept BEV",
+  "rule_year": 2026,
+  "geometry": {
+    "type": "closed_circuit",
+    "source_year": 2022,
+    "coordinate_file": "sem-us-2022-track_coordinates.csv",
+    "source_url": "https://telemetry.sem-app.com/tracks",
+    "raw_length_m": 3833.006,
+    "direction": 1,
+    "direction_verified": false,
+    "direction_basis": "CSV row order assumed; confirm at event",
+    "elevation_status": "separate_file_pending",
+    "elevation_file_expected": "sem_2023_us.csv",
+    "gradient_rad": null,
+    "curvature_1pm": null
+  },
+  "event": {
+    "required_laps": 4,
+    "required_distance_m": 15330,
+    "time_limit_s": 2100,
+    "minimum_average_speed_kph": 26.28,
+    "compulsory_stops_per_lap": 2,
+    "compulsory_stops_total": 8,
+    "stop_positions_m": null,
+    "minimum_stop_duration_s": null,
+    "stop_location_status": "confirm_at_event",
+    "full_stop_required": true,
+    "maximum_stop_distance_car_lengths": 3,
+    "maximum_attempts": 6
+  },
+  "source": {
+    "rulebook": "shell-eco-marathon-united-states-2026-official-rules-chapter-two(1).pdf",
+    "articles": [
+      226,
+      228
+    ],
+    "geometry_portal": "https://telemetry.sem-app.com/tracks"
+  },
+  "notes": "2026 historical rule scenario. Raw geometry length is not the official attempt distance. Confirm stop positions and direction before claiming compliance."
+}

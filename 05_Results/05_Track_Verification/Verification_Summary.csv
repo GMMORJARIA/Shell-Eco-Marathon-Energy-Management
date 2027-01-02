@@ -1,0 +1,11 @@
+Test,Pass,Notes
+TE01 Flat-track geometry,1,"Straight, level, no stops, no time limit"
+TE02 Circuit progress,1,"Negative input clamp and exact intermediate lap transitions"
+TE03 Finish detection,1,"Final lap held at L; finish and remaining distance clamp"
+TE04 Gradient and elevation,1,"Known 2% incline; fractional-breakpoint interpolation"
+TE05 Signed curvature,1,"Positive and negative curvature with interpolation"
+TE06 Direction reversal,1,"Poland CSV reversal: signed fields reverse, elevation preserved"
+TE07 Competition timing,1,"Time limit boundary and remaining-time saturation"
+TE08 Compulsory stop tracking,1,"Completed stop feedback advances target; finish is fallback"
+TE09 Missed stop detection,1,"Passing stop line does not advance outstanding stop"
+TE10 Circuit library (available data),1,"See Circuit_Summary.csv for coverage; Brazil excluded"
