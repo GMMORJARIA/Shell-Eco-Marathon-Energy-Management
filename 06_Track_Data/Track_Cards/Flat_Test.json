@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "Flat_Test",
+  "name": "Flat straight test",
+  "country": null,
+  "category": "Urban Concept BEV",
+  "rule_year": null,
+  "geometry": {
+    "type": "synthetic_straight",
+    "source_year": null,
+    "coordinate_file": null,
+    "source_url": null,
+    "raw_length_m": 1000,
+    "direction": 1,
+    "direction_verified": true,
+    "direction_basis": "synthetic",
+    "elevation_status": "synthetic_flat",
+    "elevation_file_expected": null,
+    "gradient_rad": 0,
+    "curvature_1pm": 0
+  },
+  "event": {
+    "required_laps": 1,
+    "required_distance_m": 1000,
+    "time_limit_s": null,
+    "minimum_average_speed_kph": null,
+    "compulsory_stops_per_lap": 0,
+    "compulsory_stops_total": 0,
+    "stop_positions_m": [],
+    "minimum_stop_duration_s": null,
+    "stop_location_status": "not_required",
+    "full_stop_required": false,
+    "maximum_stop_distance_car_lengths": null,
+    "maximum_attempts": null
+  },
+  "source": {
+    "rulebook": null,
+    "articles": [],
+    "geometry_portal": null
+  },
+  "notes": "Configurable synthetic straight test; no competition constraints."
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "SEM_Brazil_2026",
+  "name": "Brazil 2026",
+  "country": "Brazil",
+  "category": "Urban Concept BEV",
+  "rule_year": 2026,
+  "geometry": {
+    "type": "closed_circuit",
+    "source_year": null,
+    "coordinate_file": null,
+    "source_url": null,
+    "raw_length_m": null,
+    "direction": 1,
+    "direction_verified": false,
+    "direction_basis": "pending geometry",
+    "elevation_status": "pending",
+    "elevation_file_expected": null,
+    "gradient_rad": null,
+    "curvature_1pm": null
+  },
+  "event": {
+    "required_laps": 10,
+    "required_distance_m": 8530,
+    "time_limit_s": 1500,
+    "minimum_average_speed_kph": 20.472,
+    "compulsory_stops_per_lap": 1,
+    "compulsory_stops_total": 10,
+    "stop_positions_m": null,
+    "minimum_stop_duration_s": null,
+    "stop_location_status": "confirm_at_event",
+    "full_stop_required": true,
+    "maximum_stop_distance_car_lengths": 3,
+    "maximum_attempts": 6
+  },
+  "source": {
+    "rulebook": "sem-brazil-accessible-chapter-second-rules-2026.pdf",
+    "articles": [
+      227,
+      228
+    ],
+    "geometry_portal": null
+  },
+  "notes": "2026 historical rule scenario. Raw geometry length is not the official attempt distance. Confirm stop positions and direction before claiming compliance."
+}
